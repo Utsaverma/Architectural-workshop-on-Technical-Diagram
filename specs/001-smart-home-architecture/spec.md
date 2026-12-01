@@ -57,7 +57,7 @@ An engineer zooms into the service that handles device commands and sees its int
 **Acceptance Scenarios**:
 
 1. **Given** the Component view, **When** the engineer reads it, **Then** exactly one service is decomposed and its title names it [C3-01].
-2. **Given** the components, **When** the engineer follows the labelled arrows, **Then** they can trace intake → validate → authorize → record → dispatch → acknowledge → publish state change [C3-02, C3-04].
+2. **Given** the components, **When** the engineer follows the labelled arrows, **Then** they can trace intake → authorize → validate → record → dispatch → acknowledge → publish the command outcome event, in the order the sequence diagram shows [C3-02, C3-04].
 3. **Given** elements outside the boundary, **When** they are compared with the Container view, **Then** each matches a Container-view element by name [C3-03].
 
 ---

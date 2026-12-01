@@ -125,13 +125,14 @@ The minimum labelled relationships the Container view needs. Labels are guidance
 ## 4. State model: device command
 
 ```text
-PENDING --dispatch--> SENT --ack(state)--> ACKED
-   |                    |--timeout/retries exhausted--> TIMED_OUT
-   |--validation/authz fail--> FAILED          SENT --device error--> FAILED
+request --authz or validation fails--> rejected at once (403 / 422), no command stored
+request --authorize, validate--> PENDING --dispatch--> SENT --ack(state)--> ACKED
+                                                        |--timeout/retries exhausted--> TIMED_OUT
+                                                        |--device error--> FAILED
 ```
 
-- `commandId` is created at PENDING and is idempotent per client request key.
-- Terminal states are ACKED, FAILED and TIMED_OUT. Each emits a domain event: `DeviceCommandAcknowledged` or `DeviceCommandFailed`. On ACKED, `DeviceStateChanged` follows.
+- Order: authorize, then validate, then store the command as PENDING (the sequence diagram's order). `commandId` is created at PENDING and is idempotent per client request key.
+- Terminal states are ACKED, FAILED and TIMED_OUT. The Device Control Service emits one command outcome event for each: `DeviceCommandAcknowledged` (ACKED) or `DeviceCommandFailed` (FAILED, TIMED_OUT). It does not publish `DeviceStateChanged`: on ACKED, the Device State Service publishes that from the state report, as the C2 view and the sequence show.
 
 ## 5. Conventions
 

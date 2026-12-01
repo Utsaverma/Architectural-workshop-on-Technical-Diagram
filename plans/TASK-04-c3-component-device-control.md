@@ -17,9 +17,11 @@ The Component view of the Device Control Service: at least the seven required co
 - `CLAUDE.md`, `CONTRIBUTING.md`, `.specify/memory/constitution.md`
 - `specs/001-smart-home-architecture/spec.md` → User Story 3
 - `specs/001-smart-home-architecture/contracts/diagram-contracts.md` §0, §3
-- `specs/001-smart-home-architecture/data-model.md` §1.2, §1.3, §4
+- `specs/001-smart-home-architecture/data-model.md` §1.2, §1.3, §4, §5 (MQTT topics, event names)
 - `specs/001-smart-home-architecture/research.md` R-05
+- `assignment.md` §5.4 (C3-01..C3-05; C3-05 asks for a correlation ID)
 - `diagrams/c4/c2-container.mmd` (read only)
+- `diagrams/sequence/seq-switch-on-light.mmd` (read only: the command path order and the event names C3 must match)
 - `tests/helpers.py`
 
 ## Write scope
@@ -29,7 +31,7 @@ The Component view of the Device Control Service: at least the seven required co
 ## Steps (check-first)
 
 1. T021: write the test from contracts §3, including C3-d against `c2-container.mmd`. Gate red. Record it.
-2. T022: write the source. Put the `commandId` / idempotency and retry/timeout notes in the labels (C3-05, reviewed by hand).
+2. T022: write the source. The command path follows data-model §4: authorize → validate → store PENDING → dispatch → ack → publish. `eventPublisher→eventBus` carries only `DeviceCommandAcknowledged` / `DeviceCommandFailed`; `DeviceStateChanged` belongs to the Device State Service (C2). Use the §5 topic names. Put the `commandId` / idempotency, correlation ID and retry/timeout notes in the labels (C3-05, reviewed by hand).
 3. T023: render and inspect.
 4. T024: write the preview. The narrative traces the command path and the state machine (data-model §4).
 5. Gate green.
