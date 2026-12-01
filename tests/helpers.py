@@ -14,9 +14,9 @@ What it understands:
 * ``sequenceDiagram``: participants and actors (``as`` label, ``box``), implicit
   participants, ordered messages with their enclosing ``alt``/``opt``/``par``/... branches,
   and notes.
-* ``flowchart``/``graph``: nodes (shape, label, enclosing subgraph), nested subgraphs, and
-  edges (``-->``, ``---``, ``-.->``, ``==>``, ``|label|`` and ``-- label -->`` forms, chains
-  and ``&``).
+* ``flowchart``/``graph``: nodes (shape, label, enclosing subgraph as the renderer places
+  it), nested subgraphs, and edges (``-->``, ``---``, ``-.->``, ``==>``, ``|label|`` and
+  ``-- label -->`` forms, chains and ``&``).
 
 Lines it cannot read are reported in ``Diagram.warnings``; they never raise.
 
@@ -230,9 +230,10 @@ class Node:
     shape: Optional[str]
     label: Optional[str]  # latest explicit label, None when the node is never labelled
     labels: List[str]  # every explicit label, in order
-    parent: Optional[str]  # enclosing subgraph where the node is first labelled (else first seen)
+    # the subgraph the renderer draws the node in: the first one, in closing order, whose own
+    # body mentions it (by label or only in an edge); None when no subgraph body mentions it
+    parent: Optional[str]
     line: int
-    labelled: bool = False
 
     @property
     def name(self) -> str:
@@ -745,11 +746,25 @@ def _parse_fc_statement(s: str):
 
 
 def _parse_flowchart(d: Diagram, rows) -> None:
+    # Zone membership follows the pinned renderer: Mermaid registers a subgraph at its 'end'
+    # and gives a node to the first registered subgraph whose own body mentions it, by label
+    # or only in an edge. So an inner subgraph wins over its outer one, an earlier zone wins
+    # over a later one, and a top-level line never takes a node out of a zone.
     stack = []  # type: List[str]
+    mentions = []  # type: List[List[str]]  # node ids named in each open subgraph's own body
+    placed = set()  # type: set
+
+    def close() -> None:
+        sid, ids = stack.pop(), mentions.pop()
+        for nid in ids:
+            if nid not in placed:
+                d.nodes[nid].parent = sid
+                placed.add(nid)
+
     for no, line in _statements(rows):
         if line == "end":
             if stack:
-                stack.pop()
+                close()
             else:
                 d.warnings.append("line %d: 'end' without an open subgraph" % no)
             continue
@@ -765,6 +780,7 @@ def _parse_flowchart(d: Diagram, rows) -> None:
             d.subgraphs[sid] = Subgraph(sid, label, stack[-1] if stack else None, no)
             d._decls.append(Declaration(sid, first_line(label), "subgraph", no))
             stack.append(sid)
+            mentions.append([])
             continue
         if _FC_SKIP.match(line):
             continue
@@ -774,17 +790,16 @@ def _parse_flowchart(d: Diagram, rows) -> None:
                 d.warnings.append("line %d: not understood: %s" % (no, stmt))
                 continue
             groups, links = parsed
-            here = stack[-1] if stack else None
             for group in groups:
                 for nid, shape, label in group:
                     node = d.nodes.get(nid)
                     if node is None:
-                        node = Node(nid, None, None, [], here, no)
+                        node = Node(nid, None, None, [], None, no)
                         d.nodes[nid] = node
+                    if mentions:
+                        mentions[-1].append(nid)
                     if shape is not None:
                         node.shape = shape
-                        if not node.labelled:
-                            node.parent, node.labelled = here, True
                     if label is not None:
                         node.label = label
                         node.labels.append(label)
@@ -795,6 +810,8 @@ def _parse_flowchart(d: Diagram, rows) -> None:
                         d.edges.append(Edge(a[0], b[0], arrow, label, no))
     if stack:
         d.warnings.append("subgraph %r is never closed with 'end'" % stack[-1])
+        while stack:  # best effort: close the open subgraphs, innermost first
+            close()
     # an edge may point at a subgraph: that id is a subgraph, not a node
     for sid in d.subgraphs:
         node = d.nodes.pop(sid, None)
