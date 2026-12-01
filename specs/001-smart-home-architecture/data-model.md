@@ -90,11 +90,11 @@ Alias rules (checked by `tests/test_consistency.py`):
 
 | View | Source | Render | Preview | Diagram type | Requirements | Task |
 |---|---|---|---|---|---|---|
-| C1 Context | `diagrams/c4/c1-context.mmd` | `rendered/c4/c1-context.svg` | `docs/views/c4/c1-context.md` | `C4Context` | C1-01..06, GEN-* | TASK-02 |
-| C2 Container | `diagrams/c4/c2-container.mmd` | `rendered/c4/c2-container.svg` | `docs/views/c4/c2-container.md` | `C4Container` | C2-01..09, GEN-* | TASK-02 |
-| C3 Component | `diagrams/c4/c3-component-device-control.mmd` | `rendered/c4/c3-component-device-control.svg` | `docs/views/c4/c3-component-device-control.md` | `C4Component` | C3-01..05, GEN-* | TASK-04 |
-| Sequence | `diagrams/sequence/seq-switch-on-light.mmd` | `rendered/sequence/seq-switch-on-light.svg` | `docs/views/sequence/seq-switch-on-light.md` | `sequenceDiagram` | SEQ-01..08, GEN-* | TASK-03 |
-| Deployment | `diagrams/deployment/deployment.mmd` | `rendered/deployment/deployment.svg` | `docs/views/deployment/deployment.md` | `flowchart` | DEP-01..08, GEN-* | TASK-05 |
+| C1 Context | `diagrams/c4/c1-context.mmd` | `rendered/c4/c1-context.svg` | `docs/views/c4/c1-context.md` | `C4Context` | C1-01..06, GEN-01..GEN-07, GEN-09 | TASK-02 |
+| C2 Container | `diagrams/c4/c2-container.mmd` | `rendered/c4/c2-container.svg` | `docs/views/c4/c2-container.md` | `C4Container` | C2-01..09, GEN-01..GEN-07, GEN-09 | TASK-02 |
+| C3 Component | `diagrams/c4/c3-component-device-control.mmd` | `rendered/c4/c3-component-device-control.svg` | `docs/views/c4/c3-component-device-control.md` | `C4Component` | C3-01..05, GEN-01..GEN-07, GEN-09 | TASK-04 |
+| Sequence | `diagrams/sequence/seq-switch-on-light.mmd` | `rendered/sequence/seq-switch-on-light.svg` | `docs/views/sequence/seq-switch-on-light.md` | `sequenceDiagram` | SEQ-01..08, GEN-01..GEN-07, GEN-09 | TASK-03 |
+| Deployment | `diagrams/deployment/deployment.mmd` | `rendered/deployment/deployment.svg` | `docs/views/deployment/deployment.md` | `flowchart` | DEP-01..08, GEN-01..GEN-07, GEN-09 | TASK-05 |
 | v2 Container | `diagrams/v2/c2-container.mmd` | `rendered/v2/c2-container.svg` | `docs/views/v2/c2-container.md` | `C4Container` | AI-03 | TASK-08 |
 | v2 Sequence | `diagrams/v2/seq-switch-on-light.mmd` | `rendered/v2/seq-switch-on-light.svg` | `docs/views/v2/seq-switch-on-light.md` | `sequenceDiagram` | AI-03 | TASK-08 |
 | v2 Deployment | `diagrams/v2/deployment.mmd` | `rendered/v2/deployment.svg` | `docs/views/v2/deployment.md` | `flowchart` | AI-03 | TASK-08 |

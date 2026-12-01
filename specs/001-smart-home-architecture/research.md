@@ -14,6 +14,7 @@ Phase 0 output. The Technical Context in [plan.md](plan.md) has no open NEEDS CL
 - **Decision**: `@mermaid-js/mermaid-cli` as a **local devDependency** with an exact version in `package.json`, a committed `package-lock.json`, and invocation through `node_modules/.bin/mmdc`. TASK-01 picks the version: the newest release that is at least two weeks old at install time. It records the version in the README.
 - **Rationale**: A reproducible render with no global install. The gate finds the binary deterministically.
 - **Alternatives considered**: a global `npm i -g` (not reproducible); `npx -p` on every run (network on every gate run); the Docker image `minlag/mermaid-cli` (needs a container runtime).
+- **Render window** (decided 2026-12-01, human answer on TASK-02:blocker:1): `scripts/puppeteer-config.json` launches Chromium with `--window-size=1800,1400`. Mermaid's C4 renderer limits a row to the screen width, and the default 800 px made the Container view unreadable (overlapping labels, lines through boxes). `scripts/render.py` and the gate pass the file to `mmdc` with `-p` whenever it exists.
 - **Note**: mermaid-cli drives a headless Chromium through Puppeteer. The npm install downloads it once (network, human go-ahead). If Chromium sandboxing fails on the machine, TASK-01 adds `scripts/puppeteer-config.json` and records why.
 
 ## R-03 Stale-render detection

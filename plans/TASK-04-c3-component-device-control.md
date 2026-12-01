@@ -4,7 +4,7 @@
 - Branch: task/TASK-04-c3-component-device-control
 - Tasks: T021–T024 (specs/001-smart-home-architecture/tasks.md, Phase 5)
 - Story: US3, priority P3 (spec.md)
-- Requirements: C3-01..C3-05, GEN-01..GEN-09
+- Requirements: C3-01..C3-05, GEN-01..GEN-07, GEN-09 (GEN-08 is the README index, delivered by TASK-06)
 - Security-relevant: no
 - Runs beside: TASK-03, TASK-05
 

@@ -4,7 +4,7 @@
 - Branch: task/TASK-02-c4-context-container
 - Tasks: T010–T016 (specs/001-smart-home-architecture/tasks.md, Phase 3)
 - Story: US1, priority P1 (spec.md)
-- Requirements: C1-01..C1-06, C2-01..C2-09, FC-01..FC-05, GEN-01..GEN-09
+- Requirements: C1-01..C1-06, C2-01..C2-09, FC-01..FC-05, GEN-01..GEN-07, GEN-09 (GEN-08 is the README index, delivered by TASK-06)
 - Security-relevant: no
 - Runs beside: TASK-03, TASK-05
 

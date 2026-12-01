@@ -39,6 +39,8 @@ python3 scripts/render.py            # all sources
 python3 scripts/render.py diagrams/c4/c2-container.mmd   # one source
 ```
 
+Both scripts pass `scripts/puppeteer-config.json` (a 1800×1400 browser window, research R-02) to `mmdc`, so wide C4 views get room for 5 shapes per row.
+
 Expected: `rendered/<same path>.svg` is (re)written, and its first line is `<!-- source: diagrams/<path>.mmd sha256:<hex> -->`. Running the gate again shows the render-stamp check passing. Commit the source, the render and the preview together.
 
 ## Scenario 3: preview

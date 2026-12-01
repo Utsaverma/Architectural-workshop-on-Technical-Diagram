@@ -4,7 +4,7 @@
 - Branch: task/TASK-03-sequence-switch-on-light
 - Tasks: T017–T020 (specs/001-smart-home-architecture/tasks.md, Phase 4)
 - Story: US2, priority P2 (spec.md)
-- Requirements: SEQ-01..SEQ-08, GEN-01..GEN-09
+- Requirements: SEQ-01..SEQ-08, GEN-01..GEN-07, GEN-09 (GEN-08 is the README index, delivered by TASK-06)
 - Security-relevant: no
 - Runs beside: TASK-02, TASK-04, TASK-05
 

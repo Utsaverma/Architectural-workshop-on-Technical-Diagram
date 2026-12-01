@@ -4,7 +4,7 @@
 - Branch: task/TASK-05-deployment-view
 - Tasks: T025–T028 (specs/001-smart-home-architecture/tasks.md, Phase 6)
 - Story: US4, priority P4 (spec.md)
-- Requirements: DEP-01..DEP-08, GEN-01..GEN-09
+- Requirements: DEP-01..DEP-08, GEN-01..GEN-07, GEN-09 (GEN-08 is the README index, delivered by TASK-06)
 - Security-relevant: no (it describes security boundaries but has no code; the reviewer checks DEP-03/DEP-04 by hand)
 - Runs beside: TASK-02, TASK-03, TASK-04
 
