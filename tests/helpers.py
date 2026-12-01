@@ -7,10 +7,13 @@ What it understands:
 
 * every source: YAML front matter (top-level scalar keys only), the diagram type line,
   ``title`` (front matter wins over a ``title`` statement), and the ``%% Satisfies:`` IDs
-  (first 10 lines, ranges expanded as in scripts/verify.py).
+  (first 10 lines, ranges expanded as in scripts/verify.py). ``accTitle``/``accDescr`` text,
+  multi-line ``accDescr { ... }`` included, is skipped.
 * C4 (``C4Context``, ``C4Container``, ``C4Component``, ...): element macros
   (alias, kind, label, technology, description, enclosing boundary), boundaries (nested),
-  and ``Rel``/``BiRel``/``Rel_*`` (label, technology). ``$name="value"`` arguments are read.
+  and ``Rel``/``BiRel``/``Rel_*`` (label, technology; source and target as written, and
+  ``directed_pairs`` as drawn, so ``Rel_Back(a, b)`` gives b -> a). ``$name="value"``
+  arguments are read.
 * ``sequenceDiagram``: participants and actors (``as`` label, ``box``), implicit
   participants, ordered messages with their enclosing ``alt``/``opt``/``par``/... branches,
   and notes.
@@ -18,7 +21,8 @@ What it understands:
   it), nested subgraphs, and edges (``-->``, ``---``, ``-.->``, ``==>``, ``|label|`` and
   ``-- label -->`` forms, chains and ``&``).
 
-Lines it cannot read are reported in ``Diagram.warnings``; they never raise.
+Lines it cannot read are reported in ``Diagram.warnings`` and ``Diagram.unparsed``; they never
+raise. ``check_aliases`` fails such a line when it names a catalogue alias (G-4).
 
 The element catalogue comes from data-model.md section 1 (table shapes fixed there), and
 the reference catalogue from assignment.md section 7.
@@ -169,6 +173,9 @@ class C4Boundary:
 
 @dataclass
 class C4Rel:
+    """source and target are the first two arguments as written. The drawn arrow can differ:
+    the pinned renderer draws Rel_Back(a, b) from b to a, and BiRel with a head at each end.
+    A check on direction uses directed_pairs, never (source, target)."""
     macro: str
     source: str
     target: str
@@ -177,6 +184,16 @@ class C4Rel:
     description: str
     line: int
     named: Dict[str, str] = field(default_factory=dict)
+
+    @property
+    def directed_pairs(self) -> List[Tuple[str, str]]:
+        """Every (tail, head) arrow the renderer draws: reversed for Rel_Back, both for BiRel."""
+        if self.macro == "Rel_Back":
+            return [(self.target, self.source)]
+        pairs = [(self.source, self.target)]
+        if self.macro == "BiRel":
+            pairs.append((self.target, self.source))
+        return pairs
 
 
 @dataclass
@@ -286,6 +303,7 @@ class Diagram:
         self.subgraphs = OrderedDict()  # type: Dict[str, Subgraph]
         self.edges = []  # type: List[Edge]
         self.warnings = []  # type: List[str]
+        self.unparsed = []  # type: List[Tuple[int, str]]  # (line, statement) the parser cannot read
         self._decls = []  # type: List[Declaration]
 
     # ----- lookups
@@ -386,13 +404,35 @@ def view_paths() -> List[Path]:
     return sorted(DIAGRAMS.rglob("*.mmd"))
 
 
+_ACC_DESCR_BLOCK = re.compile(r"^accDescr\s*\{")
+
+
 def _statements(rows):
-    """Yield (line_no, stripped) for lines that are not blank, comments or accessibility text."""
+    """Yield (line_no, stripped) for lines that are not blank, comments or accessibility text.
+
+    A multi-line 'accDescr {' block is description text up to its closing '}', so its lines
+    (and that '}', which must not close a C4 boundary) are skipped too.
+    """
+    in_descr = False
     for no, raw in rows:
         s = raw.strip()
-        if not s or s.startswith("%%") or re.match(r"^acc(Title|Descr)\b", s):
+        if in_descr:
+            in_descr = "}" not in s
+            continue
+        if not s or s.startswith("%%"):
+            continue
+        m = _ACC_DESCR_BLOCK.match(s)
+        if m:
+            in_descr = "}" not in s[m.end():]
+            continue
+        if re.match(r"^acc(Title|Descr)\b", s):
             continue
         yield no, s
+
+
+def _not_understood(d: Diagram, no: int, stmt: str) -> None:
+    d.warnings.append("line %d: not understood: %s" % (no, stmt))
+    d.unparsed.append((no, stmt))
 
 
 # =========================================================================== C4
@@ -460,7 +500,7 @@ def _parse_c4(d: Diagram, rows) -> Optional[str]:
             continue
         m = _C4_STMT.match(s)
         if not m:
-            d.warnings.append("line %d: not understood: %s" % (no, s))
+            _not_understood(d, no, s)
             continue
         macro = m.group("macro")
         pos, named = _c4_args(m.group("args"))
@@ -493,6 +533,7 @@ def _parse_c4(d: Diagram, rows) -> Optional[str]:
                                 named))
         elif macro not in _C4_IGNORED:
             d.warnings.append("line %d: unknown C4 macro %s" % (no, macro))
+            d.unparsed.append((no, s))
     if stack:
         d.warnings.append("boundary %r is never closed" % stack[-1])
     return title
@@ -586,7 +627,7 @@ def _parse_sequence(d: Diagram, rows) -> Optional[str]:
             d.messages.append(Message(len(d.messages), src, dst, m.group("arrow"),
                                       m.group("text").strip(), m.group("act"), tuple(refs), no))
             continue
-        d.warnings.append("line %d: not understood: %s" % (no, s))
+        _not_understood(d, no, s)
     if stack:
         d.warnings.append("a box or block is never closed with 'end'")
     for p in d.participants:
@@ -787,7 +828,7 @@ def _parse_flowchart(d: Diagram, rows) -> None:
         for stmt in _split_statements(line):
             parsed = _parse_fc_statement(stmt)
             if parsed is None:
-                d.warnings.append("line %d: not understood: %s" % (no, stmt))
+                _not_understood(d, no, stmt)
                 continue
             groups, links = parsed
             for group in groups:
@@ -931,6 +972,33 @@ def _where(d: Diagram) -> str:
     return str(d.path) if d.path is not None else "<source>"
 
 
+def check_satisfies(d: Diagram) -> List[str]:
+    """Contracts G-1 placement (Constitution II 1.0.2). Empty list = pass.
+
+    The '%% Satisfies: <IDs>' line is line 1, or the line straight after YAML front matter,
+    which must start on line 1 because Mermaid reads front matter only there. Either way it
+    is within the first 10 lines. scripts/verify.py checks the 10-line window and that every
+    ID exists in assignment.md.
+    """
+    where = _where(d)
+    lines = d.text.splitlines()
+    start = _front_matter_end(lines)
+    if not start:
+        first = next((ln.strip() for ln in lines if ln.strip() and not ln.strip().startswith("%%")), "")
+        if first == "---":
+            return ["%s: YAML front matter must start on line 1 and close with '---' (G-1)" % where]
+    line = lines[start] if start < len(lines) else ""
+    if re.match(r"^\s*%%\s*Satisfies:\s*$", line):
+        return ["%s line %d: the '%%%% Satisfies:' line lists no IDs (G-1)" % (where, start + 1)]
+    if not _SATISFIES.match(line):
+        at = "line 1" if not start else "line %d, straight after the front matter" % (start + 1)
+        return ["%s: the '%%%% Satisfies: <IDs>' line must be on %s (G-1)" % (where, at)]
+    if start >= 10:
+        return ["%s line %d: the '%%%% Satisfies:' line must be within the first 10 lines (G-1)"
+                % (where, start + 1)]
+    return []
+
+
 def check_aliases(d: Diagram, catalogue: List[CatalogueEntry]) -> List[str]:
     """Contracts G-4. Returns one message per problem (empty list = pass).
 
@@ -940,6 +1008,9 @@ def check_aliases(d: Diagram, catalogue: List[CatalogueEntry]) -> List[str]:
     * A non-catalogue alias does not collide with the catalogue: it does not equal a
       catalogue alias ignoring case.
     * A non-catalogue alias does not collide with itself: one view gives it one name only.
+    * A line the parser cannot read (Diagram.unparsed) does not name a catalogue alias as a
+      whole word, because the name it gives that alias could not be checked. Lines without
+      one only warn, so a later view never needs a parser change for them.
     """
     idx = catalogue_index(catalogue)
     lower = {a.lower(): a for a in idx}
@@ -965,6 +1036,17 @@ def check_aliases(d: Diagram, catalogue: List[CatalogueEntry]) -> List[str]:
         if len(names) > 1:
             problems.append("%s line %d: alias %r collides with itself: one view names it %s (G-4)"
                             % (_where(d), decls[0].line, alias, " and ".join(repr(n) for n in names)))
+    for no, stmt in d.unparsed:
+        found = []
+        for alias in idx:
+            m = re.search(r"(?<![A-Za-z0-9_])%s(?![A-Za-z0-9_])" % re.escape(alias), stmt)
+            if m:
+                found.append((m.start(), alias))
+        if found:
+            problems.append("%s line %d: the parser cannot read this line, so it cannot check the name "
+                            "of catalogue %s %s; write the line in a form tests/helpers.py reads (G-4)"
+                            % (_where(d), no, "alias" if len(found) == 1 else "aliases",
+                               ", ".join(repr(a) for _, a in sorted(found))))
     return problems
 
 
