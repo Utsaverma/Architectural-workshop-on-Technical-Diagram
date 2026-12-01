@@ -69,7 +69,9 @@ python3 scripts/verify.py                       # every task, before sign-off an
 python3 scripts/verify.py --complete [--bonus]  # TASK-06, TASK-09, phase close
 ```
 
-It runs these groups: structure (plans, status, tasks coverage), diagrams (Satisfies header, render stamp, preview page), scope (no class diagrams or application code), tests (`unittest`), render (`node_modules/.bin/mmdc`). See [quickstart.md](specs/001-smart-home-architecture/quickstart.md). Fix the cause of a red gate. Never weaken a check to get green (Constitution III).
+It runs these groups: structure (plans, status, tasks coverage), diagrams (Satisfies header, render stamp, preview page), scope (no class diagrams or application code), tests (`unittest`), render (`node_modules/.bin/mmdc`).
+
+Once TASK-01 has merged, every lane (and the `main` checkout, after each merge that adds `package-lock.json` changes) runs `npm ci` once before its first gate run, because `node_modules/` is not committed. The human gave the go-ahead for this network use at 2026-12-01T09:57:02Z (log `20261201T095702Z-human-npm-run-go-ahead`). See [quickstart.md](specs/001-smart-home-architecture/quickstart.md). Fix the cause of a red gate. Never weaken a check to get green (Constitution III).
 
 ## 8. AI interaction log (`logs/ai-interactions.jsonl`)
 

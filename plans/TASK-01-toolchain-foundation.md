@@ -6,7 +6,7 @@
 - Story: none (Setup + Foundational; blocks every story)
 - Requirements: GEN-02, GEN-03, GEN-05, GEN-08 (setup part), Constitution I, III, IV
 - Security-relevant: no
-- Network: yes, `npm install` once. The human's go-ahead is required before it runs.
+- Network: yes, `npm install` once. Human go-ahead given: 'Run, allow npm (Recommended)' (chat, 2026-12-01T09:57:02Z, log 20261201T095702Z-human-npm-run-go-ahead).
 - Runs beside: nothing
 
 ## Goal
@@ -31,7 +31,7 @@ A pinned local renderer, a hash-stamping render script, the folder skeleton, the
 ## Steps (check-first)
 
 1. T001: create the skeleton and `tests/__init__.py`.
-2. T002: pin `@mermaid-js/mermaid-cli` to an exact version (the newest that is at least 2 weeks old) in `package.json` devDependencies, then `npm install` **after the human's go-ahead**. Commit `package-lock.json`.
+2. T002: pin `@mermaid-js/mermaid-cli` to an exact version (the newest that is at least 2 weeks old) in `package.json` devDependencies, then run `npm install` (the go-ahead is recorded above). Commit `package-lock.json`.
 3. T005–T008, written test-first: `tests/test_helpers.py` with fixtures first (red), then `tests/helpers.py` (green). Then `tests/test_catalogue.py` and `tests/test_consistency.py`.
 4. T003: write `scripts/render.py` (stdlib, Python 3.8). Use `mmdc -i <src> -o <out>`, plus `-p scripts/puppeteer-config.json` if that file exists. Prepend the stamp line. Exit non-zero on failure.
 5. T009: render throwaway snippets of `C4Context` (with a `%%` line), `sequenceDiagram` and `flowchart` (with YAML front matter) to a temp dir to prove the toolchain. Delete them. Record the real output.

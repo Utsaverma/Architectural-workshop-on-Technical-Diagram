@@ -16,7 +16,7 @@ python3 scripts/verify.py                       # the gate (must be green before
 python3 scripts/verify.py --complete [--bonus]  # completeness (TASK-06, TASK-09)
 python3 scripts/render.py [diagrams/<p>.mmd ...] # render + hash-stamp into rendered/ (after TASK-01)
 python3 -m unittest tests.<module>              # one contract test
-npm ci                                          # install the pinned renderer (network; ask first)
+npm ci                                          # install the pinned renderer (network; allowed in every lane after TASK-01, see CONTRIBUTING.md §7)
 ```
 
 ## Rules that bite

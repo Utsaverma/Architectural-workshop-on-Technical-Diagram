@@ -58,7 +58,7 @@
     "Python 3.8 standard library only for scripts and tests (the local python3 is 3.8.10).",
     "Lane branches never commit plans/_status.md or logs/ai-interactions.jsonl; return log lines instead.",
     "Never invent times, commands, results or human decisions; take times from date -u; human-owned fields stay 'TODO: human' until the human's logged answer exists.",
-    "Network access only for npm install in TASK-01 and the MCP server in TASK-07, each after the human's go-ahead; otherwise stop with blocker.",
+    "Network access: allowed for `npm install` in TASK-01 and for `npm ci` (from the committed package-lock.json) at the start of every later lane, by the human's go-ahead 'Run, allow npm (Recommended)' (chat, 2026-12-01T09:57:02Z, log 20261201T095702Z-human-npm-run-go-ahead). The MCP server in TASK-07 needs its own go-ahead. Any other network use: stop with blocker.",
     "No secrets anywhere: .mcp.json uses environment-variable placeholders; redact tokens in docs/evidence/.",
     "Commits: 'TASK-nn: <type>(<scope>): <summary>'; never --no-verify, --force or git stash."
   ],

@@ -4,7 +4,7 @@ Written only by the orchestrator, on `main` (CONTRIBUTING.md §5). Rows are matc
 
 | Item | Stage | Owner | Blockers | Last update |
 |---|---|---|---|---|
-| TASK-01 Toolchain and foundation (T001–T009) | not-started | — | Needs the human's go-ahead for the npm install (network) | 2026-12-01 |
+| TASK-01 Toolchain and foundation (T001–T009) | not-started | — | npm install go-ahead given (chat, 2026-12-01T09:57:02Z); pipeline run starting | 2026-12-01 |
 | TASK-02 C4 Context and Container views, US1 MVP (T010–T016) | not-started | — | Waits for TASK-01 | 2026-12-01 |
 | TASK-03 Sequence: switch ON a light, US2 (T017–T020) | not-started | — | Waits for TASK-01 | 2026-12-01 |
 | TASK-04 C3 Component: Device Control Service, US3 (T021–T024) | not-started | — | Waits for TASK-01, TASK-02 | 2026-12-01 |
@@ -19,4 +19,4 @@ Written only by the orchestrator, on `main` (CONTRIBUTING.md §5). Rows are matc
 | Item | Stage | Owner | Blockers | Last update |
 |---|---|---|---|---|
 | Specification (constitution, spec, plan, tasks) | done | orchestrator | Human asked to commit the setup and start the workflow (chat, 2026-12-01); committed on main | 2026-12-01 |
-| Build (TASK-01 to TASK-09) | not-started | — | Pipeline plan run next; run mode and the TASK-01 npm install need the human's go-ahead | 2026-12-01 |
+| Build (TASK-01 to TASK-09) | in-progress | orchestrator | Plan run 2026-12-01: ready set TASK-01. Run mode and npm network go-ahead given (chat, 2026-12-01T09:57:02Z) | 2026-12-01 |

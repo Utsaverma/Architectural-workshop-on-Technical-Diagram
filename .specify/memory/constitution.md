@@ -80,8 +80,10 @@ on it being true.
   runtime dependencies without a `research.md` decision.
 - Architecture labels stay vendor-neutral. Illustrative vendor names go in parentheses
   (assignment.md D-09).
-- Network access is allowed only for the npm install in TASK-01 and for MCP use in TASK-07,
-  and each needs the human's go-ahead.
+- Network access is allowed only for (a) `npm install` in TASK-01 and `npm ci` from the
+  committed lockfile in any later lane or on `main` (human go-ahead given 2026-12-01T09:57:02Z,
+  log `20261201T095702Z-human-npm-run-go-ahead`), and (b) MCP use in TASK-07, which needs its
+  own go-ahead.
 
 ## Development Workflow and Quality Gates
 
@@ -110,4 +112,4 @@ on it being true.
 - Compliance: the reviewer role checks every task against these principles. The phase close
   re-checks them against `assignment.md` §12.
 
-**Version**: 1.0.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-01
+**Version**: 1.0.1 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-01
