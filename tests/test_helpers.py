@@ -138,6 +138,44 @@ GRAPH = dd("""
       F@{ shape: cyl, label: "Store" }
     """)
 
+# Zone membership (FND-01-01). Each source was rendered with the pinned mmdc 12.2.0 on
+# 2026-12-01, and every node was drawn inside the cluster given in the expected parents.
+ZONES = {
+    # an edge inside sibling zoneA names 'store', which is labelled later inside zoneB
+    "edge mention in a sibling zone that closes first": (dd("""
+        flowchart LR
+          subgraph zoneA["Zone A"]
+            gw["Gateway"] --> store
+          end
+          subgraph zoneB["Zone B"]
+            store["Store"]
+            cache["Cache"]
+          end
+        """), {"gw": "zoneA", "store": "zoneA", "cache": "zoneB"}),
+    # 'store' is labelled at the top level, then mentioned in an edge inside zoneA
+    "top-level label, then a mention inside a zone": (dd("""
+        flowchart LR
+          store["Store"]
+          subgraph zoneA["Zone A"]
+            gw["Gateway"] --> store
+          end
+          subgraph zoneB["Zone B"]
+            cache["Cache"]
+          end
+        """), {"gw": "zoneA", "store": "zoneA", "cache": "zoneB"}),
+    # 'store' is mentioned in the outer body and labelled in the inner zone, which closes first
+    "inner zone beats its outer zone": (dd("""
+        flowchart LR
+          subgraph outer["Outer"]
+            gw["Gateway"] --> store
+            subgraph inner["Inner"]
+              store["Store"]
+            end
+          end
+          cache["Cache"] --> gw
+        """), {"gw": "outer", "store": "inner", "cache": None}),
+}
+
 CATALOGUE_MD = dd("""
     # Data model
 
@@ -230,6 +268,44 @@ class IdTests(unittest.TestCase):
         self.assertEqual(helpers.first_line("  Plain  "), "Plain")
 
 
+class SatisfiesPlacementTests(unittest.TestCase):
+    """G-1 placement (FND-01-02): line 1, or straight after front matter that starts on line 1."""
+
+    GOOD = {
+        "line 1": C4_CONTEXT,
+        "after front matter (sequence)": SEQUENCE,
+        "after front matter (flowchart)": FLOWCHART,
+        "front matter ending on line 9": "---\n" + "".join("k%d: v\n" % i for i in range(7)) + "---\n"
+                                          "%% Satisfies: DEP-01\nflowchart LR\n",
+    }
+    BAD = {
+        "a title line before it": C4_CONTAINER,
+        "a title statement before it": "C4Context\n  title T\n%% Satisfies: C1-01\n",
+        "another comment before it": "%% a comment\n%% Satisfies: C1-01\nC4Context\n",
+        "a comment between front matter and it": "---\ntitle: T\n---\n%% note\n%% Satisfies: DEP-01\nflowchart LR\n",
+        "a blank line after the front matter": "---\ntitle: T\n---\n\n%% Satisfies: DEP-01\nflowchart LR\n",
+        "front matter after it": "%% Satisfies: DEP-01\n---\ntitle: T\n---\nflowchart LR\n",
+        "front matter never closed": "---\ntitle: T\n%% Satisfies: DEP-01\nflowchart LR\n",
+        "missing": C4_COMPONENT,
+        "no IDs": "%% Satisfies:\nC4Context\n",
+        "past line 10": "---\n" + "".join("k%d: v\n" % i for i in range(8)) + "---\n"
+                        "%% Satisfies: DEP-01\nflowchart LR\n",
+    }
+
+    def test_good_placements_pass(self):
+        for name, text in self.GOOD.items():
+            with self.subTest(case=name):
+                self.assertEqual(helpers.check_satisfies(helpers.parse(text)), [])
+
+    def test_bad_placements_fail(self):
+        for name, text in self.BAD.items():
+            with self.subTest(case=name):
+                p = helpers.check_satisfies(helpers.parse(text, "x.mmd"))
+                self.assertEqual(len(p), 1, p)
+                self.assertIn("x.mmd", p[0])
+                self.assertIn("(G-1)", p[0])
+
+
 # --------------------------------------------------------------------------- C4
 class C4Tests(unittest.TestCase):
     def test_context_header_type_title(self):
@@ -298,6 +374,27 @@ class C4Tests(unittest.TestCase):
                          [("apiGateway", "cmdApi", "HTTPS"), ("cmdApi", "dispatcher", "in-process call")])
         decl = {(x.alias, x.name) for x in d.declarations()}
         self.assertIn(("deviceControl", "Device Control Service"), decl, "boundaries are declarations")
+
+    def test_rel_direction_follows_the_drawn_arrow(self):
+        """FND-01-03. With the pinned mmdc 12.2.0, Rel_Back(a, b) draws its only arrowhead at a,
+        and BiRel(a, b) draws one at each end (seen on 2026-12-01)."""
+        d = helpers.parse(dd("""
+            C4Container
+            Container(deviceControl, "Device Control Service", "REST")
+            ContainerQueue(mqttBroker, "IoT MQTT Broker", "MQTT")
+            Rel(deviceControl, mqttBroker, "Publishes", "MQTT/TLS")
+            Rel_Back(deviceControl, mqttBroker, "Delivers acks", "MQTT/TLS")
+            BiRel(deviceControl, mqttBroker, "Syncs", "MQTT/TLS")
+            Rel_D(deviceControl, mqttBroker, "Publishes", "MQTT/TLS")
+            """))
+        fwd, back, both, down = d.rels
+        self.assertEqual((back.macro, back.source, back.target), ("Rel_Back", "deviceControl", "mqttBroker"),
+                         "source and target stay as written")
+        self.assertEqual(back.directed_pairs, [("mqttBroker", "deviceControl")],
+                         "Rel_Back is drawn from its second argument to its first")
+        self.assertEqual(fwd.directed_pairs, [("deviceControl", "mqttBroker")])
+        self.assertEqual(both.directed_pairs, [("deviceControl", "mqttBroker"), ("mqttBroker", "deviceControl")])
+        self.assertEqual(down.directed_pairs, [("deviceControl", "mqttBroker")])
 
 
 # --------------------------------------------------------------------------- sequence
@@ -438,6 +535,75 @@ class FlowchartTests(unittest.TestCase):
         d = helpers.parse("flowchart TD\n  A --> B\n  ??? what\n")
         self.assertEqual(len(d.warnings), 1)
         self.assertIn("???", d.warnings[0])
+        self.assertEqual(d.unparsed, [(3, "??? what")])
+
+
+class ZoneMembershipTests(unittest.TestCase):
+    """Node.parent follows the pinned renderer (FND-01-01): the first subgraph to close whose own
+    body mentions the node, by label or only in an edge; a top-level line never moves it."""
+
+    def test_parents_match_the_renderer(self):
+        for name, (text, expected) in ZONES.items():
+            with self.subTest(case=name):
+                d = helpers.parse(text)
+                self.assertEqual(d.warnings, [])
+                self.assertEqual({k: v.parent for k, v in d.nodes.items()}, expected)
+
+    def test_nested_ancestors(self):
+        d = helpers.parse(ZONES["inner zone beats its outer zone"][0])
+        self.assertEqual(d.ancestors("store"), ["inner", "outer"])
+        self.assertEqual(d.ancestors("gw"), ["outer"])
+        self.assertEqual(d.ancestors("cache"), [])
+
+
+class AccessibilityTextTests(unittest.TestCase):
+    """A multi-line 'accDescr { ... }' is description text, never statements (it renders with
+    the pinned mmdc 12.2.0 in all three families, seen on 2026-12-01)."""
+
+    CASES = {
+        "flowchart": dd("""
+            flowchart LR
+              accTitle: Probe
+              accDescr {
+                The hub talks to the broker
+                over MQTT
+              }
+              hub["Smart Home Hub"] -->|MQTT| mqttBroker["IoT MQTT Broker"]
+            """),
+        "sequence": dd("""
+            sequenceDiagram
+              accDescr {
+                The hub talks to the broker
+              }
+              hub->>mqttBroker: Publish
+            """),
+        "C4": dd("""
+            C4Container
+            title Probe
+            System_Boundary(smartHome, "Smart Home Platform") {
+              accDescr {
+                The hub talks to the broker
+              }
+              ContainerQueue(mqttBroker, "IoT MQTT Broker", "MQTT")
+            }
+            """),
+    }
+
+    def test_description_lines_are_skipped(self):
+        for name, text in self.CASES.items():
+            with self.subTest(family=name):
+                d = helpers.parse(text)
+                self.assertEqual(d.warnings, [])
+                self.assertEqual(d.unparsed, [])
+
+    def test_c4_description_brace_keeps_the_boundary_open(self):
+        d = helpers.parse(self.CASES["C4"])
+        self.assertEqual(d.element("mqttBroker").boundary, "smartHome")
+
+    def test_single_line_forms(self):
+        d = helpers.parse('flowchart LR\n  accTitle: T\n  accDescr: one line\n  accDescr { inline }\n  a --> b\n')
+        self.assertEqual(d.warnings, [])
+        self.assertEqual([(e.source, e.target) for e in d.edges], [("a", "b")])
 
 
 # --------------------------------------------------------------------------- files
@@ -530,6 +696,28 @@ class AliasCheckTests(unittest.TestCase):
         p = self.problems("flowchart TD\nzone1[A]\nzone1[B]\n")
         self.assertEqual(len(p), 1, "one alias, two labels in one view")
         self.assertIn("zone1", p[0])
+
+    def test_unparsed_lines_that_name_a_catalogue_alias_fail(self):
+        """FND-01-06. An edge id ('e1@-->') renders with the pinned mmdc 12.2.0, but the parser
+        cannot read the line, so the label on it would go unchecked."""
+        p = self.problems('flowchart LR\n  deviceControl["Wrong Name"] e1@--> owner\n')
+        self.assertEqual(len(p), 1, p)
+        self.assertIn("line 2", p[0])
+        self.assertIn("'deviceControl'", p[0])
+        self.assertIn("'owner'", p[0])
+        self.assertIn("(G-4)", p[0])
+        self.assertEqual(len(self.problems('C4Container\nLay_R(owner, deviceControl)\n')), 1,
+                         "an unknown C4 macro line")
+        self.assertEqual(len(self.problems("sequenceDiagram\n  owner->>deviceControl\n")), 1,
+                         "a sequence line the parser cannot read")
+
+    def test_unparsed_lines_without_a_catalogue_alias_only_warn(self):
+        for text in ('flowchart LR\n  zone1["Zone"] e1@--> zone2\n',
+                     "flowchart LR\n  ownerX e1@--> deviceControls\n"):  # whole identifiers only
+            with self.subTest(text=text):
+                d = helpers.parse(text)
+                self.assertTrue(d.warnings)
+                self.assertEqual(helpers.check_aliases(d, catalogue()), [])
 
 
 # --------------------------------------------------------------------------- G-5 size check
