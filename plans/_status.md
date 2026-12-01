@@ -4,7 +4,7 @@ Written only by the orchestrator, on `main` (CONTRIBUTING.md §5). Rows are matc
 
 | Item | Stage | Owner | Blockers | Last update |
 |---|---|---|---|---|
-| TASK-01 Toolchain and foundation (T001–T009) | not-started | — | npm install go-ahead given (chat, 2026-12-01T09:57:02Z); pipeline run starting | 2026-12-01 |
+| TASK-01 Toolchain and foundation (T001–T009) | awaiting-human | human | Implement done on task/TASK-01-toolchain-foundation (head c67a7d9); implementer-reported gate PASS 2026-12-01T10:17:47Z (42 tests OK), not yet re-run by the pipeline. Paused 10:19:30Z at TASK-01:blocker:1 (conflict): may a flowchart's `%% Satisfies:` line come straight after its YAML front matter (within the first 10 lines, as G-1 allows) rather than on line 1? Affects TASK-05, TASK-08. Review, sign-off and merge not reached | 2026-12-01 |
 | TASK-02 C4 Context and Container views, US1 MVP (T010–T016) | not-started | — | Waits for TASK-01 | 2026-12-01 |
 | TASK-03 Sequence: switch ON a light, US2 (T017–T020) | not-started | — | Waits for TASK-01 | 2026-12-01 |
 | TASK-04 C3 Component: Device Control Service, US3 (T021–T024) | not-started | — | Waits for TASK-01, TASK-02 | 2026-12-01 |
