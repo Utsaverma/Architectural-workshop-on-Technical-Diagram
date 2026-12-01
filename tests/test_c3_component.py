@@ -37,6 +37,13 @@ Review-fix regression tests (implementer, TASK-04 #7, findings FND-04-01 .. FND-
 * FND-04-04 (C3-04, US3 scenario 2): the record step names the new commandId, and SENT comes
   after the publish, in the labels and in the narrative, as in the sequence diagram;
 * FND-04-06 (GEN-07): the narrative opens with the view's purpose and scope.
+
+Review-fix regression test (implementer, TASK-04 #8, finding FND-04-07, human decision
+TASK-04:triage:1):
+
+* FND-04-07 (C3-02): the Authorization Checker's description names the userId and homeId that
+  the API Gateway forwards from the validated JWT (the sequence diagram's forward message), and
+  the checker keeps its one link, from the Command API Controller.
 """
 import hashlib
 import re
@@ -840,6 +847,46 @@ class C3ComponentViewTest(unittest.TestCase):
         self.assertRegex(first, r"(?i)\bsequence\b", "the first bullet does not say why this "
                          "service was chosen (research R-05: the sequence diagram's path)")
         self.assertRegex(first, LEFT_OUT, "the first bullet does not say what the view leaves out")
+
+    # ================================================================= review fixes (TASK-04 #8)
+    # ----------------------------------------------------------------- FND-04-07 (C3-02)
+    def test_authz_names_the_forwarded_token_claims(self):
+        """FND-04-07, C3-02 (each component with its responsibility), human decision
+        TASK-04:triage:1 (2026-12-01T17:52:45Z): the Authorization Checker's description says
+        where the user and home it checks come from: the userId and homeId that the API Gateway
+        forwards from the validated JWT, as the sequence diagram shows (the gateway validates the
+        JWT, then forwards {userId, homeId, ...} to the Device Control Service). The decision
+        adds no element and no relationship: only the Command API Controller calls the checker,
+        and the checker calls nothing."""
+        msgs = self._sequence().messages
+        self.assertTrue(any(m.source == m.target == INTAKE and re.search(r"\bJWT\b", m.text)
+                            for m in msgs),
+                        "the sequence diagram no longer has the %s validate the JWT" % INTAKE)
+        forward = " ".join(_seq_flat(m.text) for m in msgs
+                           if m.source == INTAKE and m.target == BOUNDARY)
+        claims = ("userId", "homeId")
+        for claim in claims:
+            self.assertRegex(forward, r"\b%s\b" % claim, "the sequence diagram's %s -> %s message "
+                             "no longer forwards %s" % (INTAKE, BOUNDARY, claim))
+        authz, gateway = self.d.element("authz"), self.d.element(INTAKE)
+        self.assertIsNotNone(authz, "the view has no Authorization Checker (authz)")
+        self.assertIsNotNone(gateway, "the view has no %s" % INTAKE)
+        text = _flat(authz.description)
+        with self.subTest(item="source of the user and home"):
+            for claim in claims:
+                self.assertRegex(text, r"\b%s\b" % claim, "line %d: the Authorization Checker's "
+                                 "description does not name the forwarded %s" % (authz.line, claim))
+            self.assertIn(gateway.label, text, "line %d: the Authorization Checker's description "
+                          "does not name the %s that forwards the claims"
+                          % (authz.line, gateway.label))
+            self.assertRegex(text, r"(?i)\bforward", "line %d: the description does not say the "
+                             "claims are forwarded" % authz.line)
+            self.assertRegex(text, r"\bJWT\b", "line %d: the description does not say the claims "
+                             "come from the validated JWT" % authz.line)
+        with self.subTest(item="no new relationship"):
+            pairs = sorted({p for r in self.d.rels for p in r.directed_pairs if "authz" in p})
+            self.assertEqual(pairs, [("cmdApi", "authz")], "the Authorization Checker's links "
+                             "changed; the decision adds no relationship")
 
 
 if __name__ == "__main__":
