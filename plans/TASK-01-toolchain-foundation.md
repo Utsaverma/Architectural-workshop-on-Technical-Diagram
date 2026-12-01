@@ -52,3 +52,95 @@ Any real diagram, preview page or overview. Changes to the catalogue: if `assign
 ## Evidence
 
 <!-- Implementer fills this before sign-off: files changed; commands run with their real results and UTC times (date -u); check-first red→green proof; open items. -->
+
+Filled by the implementer (lane agent) on branch `task/TASK-01-toolchain-foundation`. All times are UTC, taken from `date -u`. Throwaway files lived only in the session scratchpad, outside the repository.
+
+### Files changed
+
+- `package.json`, `package-lock.json` (lockfile v3)
+- `scripts/render.py`
+- `README.md`
+- `tests/__init__.py`, `tests/helpers.py`, `tests/test_helpers.py`, `tests/test_catalogue.py`, `tests/test_consistency.py`
+- `.gitkeep` in `diagrams/c4/`, `diagrams/sequence/`, `diagrams/deployment/`, `diagrams/v2/`, `rendered/`, `docs/views/`, `docs/evidence/`
+- this Evidence section
+- Not changed: `scripts/verify.py` (no check was wrong). No `scripts/puppeteer-config.json`, because Chromium rendered without one.
+
+### Commits
+
+`d7577da` skeleton · `3e476e4` toolchain pin · `834dd3c` helper tests (red) · `2f8a958` helpers (green) · `1185db7` catalogue and consistency checks · `8ebe651` render script · `ac12a27` README · then this Evidence commit.
+
+### T002: pinned renderer
+
+- Cutoff: `date -u -v-14d` gave `2026-11-17T10:01:56Z`.
+- 10:01:56Z to 10:02:31Z: `npm install --save-dev --save-exact --before=2026-11-17T10:01:56Z --no-audit --no-fund @mermaid-js/mermaid-cli` printed `added 192 packages in 34s`. The `--before` option makes npm pick the newest release published before the cutoff. It resolved to `12.2.0`, which is now in `package.json` devDependencies.
+- `npm view --offline @mermaid-js/mermaid-cli time` (from the cache that this install filled; no extra network use) shows `12.2.0` published `2026-11-02T13:27:29.227Z`, with dist-tag `latest` = `12.2.0`. So the newest release is also at least two weeks old.
+- 10:02:37Z: `node_modules/.bin/mmdc --version` printed `12.2.0`, and `node --version` printed `v22.23.3`. The lockfile pulls in `mermaid` 12.3.0 and `puppeteer` 25.17.0.
+
+### Check-first, red to green (T005–T008)
+
+- Red, 10:07:52Z (`834dd3c`), with `tests/test_helpers.py` written and `tests/helpers.py` not yet present:
+  - `python3 -m unittest tests.test_helpers` exited 1 with `ImportError: cannot import name 'helpers' from 'tests'` and `Ran 1 test … FAILED (errors=1)`.
+  - `python3 scripts/verify.py` exited 1 with `FAIL tests` and `GATE FAIL`.
+- 10:12:35Z: the first run with `helpers.py` gave 35 tests and 1 error. The catalogue key pattern rejected `I-K8S`, so the pattern became `[A-Z]+-[A-Z0-9]+`.
+- Green, 10:12:47Z (`2f8a958`): `python3 -m unittest tests.test_helpers` gave `Ran 35 tests … OK`, exit 0.
+- 10:13:37Z: `python3 -m unittest -v tests.test_catalogue tests.test_consistency` gave 7 tests OK on the real spec. `assignment.md` §7 agrees with data-model §1, so there is no spec-gap.
+- 10:13:46Z, mutation probes that prove the new checks can fail. They used scratch copies only, deleted afterwards:
+  - A data-model copy with P-OWN renamed `Home Owner` made `test_catalogue` fail (`FAILED (failures=1)`, "disagree on the canonical name of P-OWN (spec-gap)"), exit 1.
+  - A scratch `diagrams/` holding one C4Context with `Person(owner, "Owner")`, `System(Hub, …)` and 17 elements made `test_consistency` fail (`FAILED (failures=2)`), exit 1. The failures were the G-4 messages (`'owner'` must carry `'Homeowner'`; `'Hub'` would collide with `'hub'`) and the G-5 message (17 elements, more than the 15 allowed).
+
+### T003: render script
+
+- `python3 scripts/render.py` with no sources printed `no diagram sources under diagrams/` and exited 0.
+- `python3 scripts/render.py diagrams/nope.mmd` printed `error: no such file` and exited 2.
+
+### T009: toolchain smoke test (10:14:57Z to 10:15:36Z)
+
+The snippets are the inline fixtures of `tests/test_helpers.py`, so this run also shows that the parser fixtures are valid Mermaid input for the pinned renderer.
+
+Direct `node_modules/.bin/mmdc -i <snippet> -o <tmp>/<name>.svg`:
+
+| Snippet | Result |
+|---|---|
+| `C4Context`, with `%% Satisfies:` and a `%%` comment line | exit 0 |
+| `sequenceDiagram`, with front matter and a `%%` line | exit 0 |
+| `flowchart`, with YAML front matter `title:` and the `%%` line after it | exit 0 |
+| `C4Container`, `C4Component`, `graph TD` (extra) | exit 0 each |
+| Negative: the same flowchart with the `%%` line before the front matter | exit 1: `Parse error on line 1: Expecting 'NEWLINE', 'SPACE', 'GRAPH', got 'LINK'` |
+| Negative: a syntax-error snippet | exit 1 |
+
+- Every SVG starts with `<svg id="my-svg"` (no XML declaration). The titles appear in the SVG text.
+- 10:15:24Z: a copy of `scripts/render.py`, run in a scratch tree with `node_modules` symlinked, printed `3 rendered, 0 failed` and exited 0.
+  - Each first line matched `verify.py`'s G-6 stamp regex and the SHA-256 of its source (3 × MATCH), with `<svg ` on line 2.
+  - The stamped SVGs parse with `xml.etree`.
+  - The syntax-error source printed `0 rendered, 1 failed`, exited 1, and wrote no SVG.
+- 10:15:36Z: all smoke files deleted.
+
+### T004 and gate
+
+- 10:15:54Z: README versions copied from `node --version` (`v22.23.3`), `node_modules/.bin/mmdc --version` (`12.2.0`) and `python3 --version` (`Python 3.8.10`).
+- 10:17:17Z on `ac12a27`, with all deliverables in place:
+  - `python3 scripts/verify.py` passed every group and printed `GATE PASS`, exit 0. The tests group reported `Ran 42 tests … OK`. The diagrams and render groups noted `no diagram sources yet`.
+  - `python3 -m unittest tests.test_helpers tests.test_catalogue tests.test_consistency` exited 0.
+
+### Interpretations for the reviewer
+
+- **G-4, "non-catalogue aliases do not collide"**: reusing a catalogue alias exactly is checked as a catalogue element, so its label must be the canonical name. Two more cases are flagged:
+  - an alias that equals a catalogue alias except for case;
+  - one alias given two different names in the same view.
+  An unlabelled flowchart node or an undeclared sequence participant shows its alias, so a catalogue alias used that way fails.
+- **G-5 counting**: C4 boundaries and flowchart subgraphs are not counted, while implicit sequence participants are. Diagram types not listed in data-model §2 get no limit.
+- **Unparsed lines**: lines the parser cannot read go to `Diagram.warnings` and do not fail a test. The G-8 render check catches syntax errors, so a later lane never has to edit `tests/helpers.py` just because the parser lacks a syntax.
+
+### Context read
+
+The listed context, plus `specs/001-smart-home-architecture/tasks.md` lines 24–49 (Phases 1–2, T001–T009). This plan's `- Tasks:` line names those lines as the definition of its tasks. Nothing else was read.
+
+### Open items
+
+- **Conflict, for the human to decide before TASK-05 and TASK-08 (the flowchart views):**
+  - Constitution II and `CLAUDE.md` say a source *starts with* `%% Satisfies:`.
+  - Contract G-2 requires flowchart titles in YAML front matter.
+  - Mermaid reads front matter only on line 1 (T009 negative probe above).
+  - G-1 and `verify.py` accept the line anywhere in the first 10 lines.
+  - No TASK-01 deliverable depends on the answer.
+- `tasks.md` checkboxes, `plans/_status.md` and the log lines are for the orchestrator, on `main`.
