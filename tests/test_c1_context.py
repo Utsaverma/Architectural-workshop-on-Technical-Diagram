@@ -7,14 +7,23 @@ data-model.md section 1.1; parsing is tests/helpers.py (research.md R-04).
 
 Direction (C1-f): a pair written 'a -> b' in the contract must be drawn from a to b; the
 pair marked with '<->' may be drawn either way. A check on direction reads directed_pairs.
+
+Probe additions (test-writer): the section 0 rules the first version left to the gate for this
+view: G-1 (every Satisfies ID exists in assignment.md), G-2 (a C4 title is a 'title' statement),
+G-6 (the render stamp matches the current source) and G-7 (the preview page, T015).
 """
 from __future__ import annotations
 
+import hashlib
+import re
 import unittest
+from urllib.parse import unquote
 
 from tests import helpers
 
 SOURCE = "diagrams/c4/c1-context.mmd"
+RENDER = "rendered/c4/c1-context.svg"  # path rule: diagrams/<p>.mmd -> rendered/<p>.svg
+PREVIEW = "docs/views/c4/c1-context.md"  # -> docs/views/<p>.md
 SYSTEM = ("smartHome", "Smart Home Platform")
 PEOPLE = ("owner", "member")
 EXTERNAL_REQUIRED = ("hub", "devices", "idp", "push")  # C1-d, C1-e
@@ -34,6 +43,50 @@ IDP_RELS = (("smartHome", "idp"), ("owner", "idp"))  # C1-f: one of these
 
 def _section(entry: helpers.CatalogueEntry) -> str:
     return entry.section.split()[0]
+
+
+def _assignment_ids():
+    """Requirement IDs of assignment.md: the key cell of every table row ('| C1-01 | ...')."""
+    text = helpers.ASSIGNMENT.read_text(encoding="utf-8")
+    return set(re.findall(r"^\|\s*([A-Z][A-Z0-9]{0,3}-\d{2})\s*\|", text, re.M))
+
+
+_FENCE_OPEN = re.compile(r"^ {0,3}(`{3,}|~{3,})\s*(\S*)")
+_IMAGE = re.compile(r"!\[[^\]]*\]\(\s*<?([^\s)>]+)>?(?:\s+[\"'][^\"']*[\"'])?\s*\)")
+
+
+def _preview_parts(text: str):
+    """(H1 texts, top-level '## Narrative' bullets, image targets, mermaid block bodies) of a
+    preview page (contract G-7). Headings, bullets and images count only outside fenced code
+    blocks; an unclosed fence yields no block."""
+    h1, bullets, images, blocks = [], [], [], []
+    section, fence, lang, body = None, None, "", []
+    for line in text.splitlines():
+        if fence is not None:
+            closing = re.match(r"^ {0,3}%s+\s*$" % re.escape(fence[0]), line)
+            if closing and len(line.strip()) >= len(fence):
+                if lang == "mermaid":
+                    blocks.append("\n".join(body))
+                fence = None
+            else:
+                body.append(line)
+            continue
+        m = _FENCE_OPEN.match(line)
+        if m:
+            fence, lang, body = m.group(1), m.group(2).lower(), []
+            continue
+        m = re.match(r"^(#{1,6})\s+(.*?)\s*$", line)
+        if m:
+            level = len(m.group(1))
+            if level == 1:
+                h1.append(m.group(2))
+            if level <= 2:
+                section = m.group(2) if level == 2 else None
+            continue
+        if section == "Narrative" and re.match(r"^[-*+]\s+\S", line):
+            bullets.append(line)
+        images.extend(_IMAGE.findall(line))
+    return h1, bullets, images, blocks
 
 
 class C1ContextTest(unittest.TestCase):
@@ -161,6 +214,65 @@ class C1ContextTest(unittest.TestCase):
         used = ({e.alias for e in d.elements} | {b.alias for b in d.boundaries}
                 | {r.source for r in d.rels} | {r.target for r in d.rels})
         self.assertEqual(sorted(used & inner), [])
+
+    # ----------------------------------------------------------------- probe additions (section 0)
+    def test_satisfies_ids_exist_in_assignment(self) -> None:
+        """G-1, GEN-09: every ID on the Satisfies line exists in assignment.md."""
+        d = self.view()
+        self.assertTrue(d.satisfies, "the view has no '%% Satisfies:' IDs")
+        known = _assignment_ids()
+        self.assertEqual([i for i in d.satisfies if i not in known], [],
+                         "these Satisfies IDs are not requirement IDs of assignment.md")
+
+    def test_title_is_a_statement(self) -> None:
+        """G-2: a C4 view carries its title as a 'title ...' statement (front matter is for
+        flowcharts)."""
+        _, body = helpers.split_front_matter(self.view().text)
+        self.assertRegex(body, r"(?m)^[ \t]*title[ \t]+\S",
+                         "the C4 view needs a 'title ...' statement after the front matter")
+
+    def test_render_is_stamped_from_the_current_source(self) -> None:
+        """G-6, GEN-02, GEN-05: the render's first line stamps the sha256 of the current source."""
+        self.view()
+        render = helpers.ROOT / RENDER
+        self.assertTrue(render.is_file(), "%s does not exist yet (T014)" % RENDER)
+        digest = hashlib.sha256((helpers.ROOT / SOURCE).read_bytes()).hexdigest()
+        with render.open(encoding="utf-8") as fh:
+            first = fh.readline().rstrip("\r\n")
+        self.assertEqual(first, "<!-- source: %s sha256:%s -->" % (SOURCE, digest),
+                         "the render is stale or unstamped: run python3 scripts/render.py %s"
+                         % SOURCE)
+
+    # ------------------------------------------------------------ probe additions (G-7 preview)
+    def preview(self):
+        path = helpers.ROOT / PREVIEW
+        if not path.is_file():
+            self.fail("%s does not exist yet (T015)" % PREVIEW)
+        return path, _preview_parts(path.read_text(encoding="utf-8"))
+
+    def test_preview_title_and_narrative(self) -> None:
+        """G-7, GEN-07: the preview has an H1 title and a '## Narrative' of 3-6 bullets."""
+        _, (h1, bullets, _, _) = self.preview()
+        self.assertTrue(h1, "%s needs an H1 title" % PREVIEW)
+        self.assertTrue(3 <= len(bullets) <= 6,
+                        "the '## Narrative' section has %d bullets; it needs 3-6" % len(bullets))
+
+    def test_preview_image_links_the_render(self) -> None:
+        """G-7, GEN-02: an image link whose relative path resolves to the existing render."""
+        path, (_, _, images, _) = self.preview()
+        render = (helpers.ROOT / RENDER).resolve()
+        targets = [(path.parent / unquote(t.split("#", 1)[0])).resolve() for t in images
+                   if not re.match(r"^[A-Za-z][A-Za-z0-9+.-]*:", t)]
+        self.assertIn(render, targets, "no image link in %s resolves to %s" % (PREVIEW, RENDER))
+        self.assertTrue(render.is_file(), "%s does not exist yet (T014)" % RENDER)
+
+    def test_preview_mermaid_block_equals_the_source(self) -> None:
+        """G-7, R-07: exactly one mermaid block, whose content equals the source file exactly."""
+        _, (_, _, _, blocks) = self.preview()
+        self.assertEqual(len(blocks), 1, "%s needs exactly one ```mermaid block" % PREVIEW)
+        source = (helpers.ROOT / SOURCE).read_text(encoding="utf-8")
+        self.assertEqual(blocks[0], source[:-1] if source.endswith("\n") else source,
+                         "the ```mermaid block in %s differs from %s" % (PREVIEW, SOURCE))
 
 
 if __name__ == "__main__":
