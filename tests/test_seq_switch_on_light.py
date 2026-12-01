@@ -8,6 +8,11 @@ The probe step added stricter readings of S-d, S-e, S-f and S-g, the assignment.
 acceptance criteria (SEQ-01..SEQ-07), the data-model section 5 MQTT topics, and the preview
 narrative items from the plan (T020) and the spec.md edge cases.
 
+The review fix round (step 7) added one regression test or more per triaged finding
+FND-03-01..FND-03-07: the ack path of data-model section 4, the expiry of a timed-out command,
+a protocol on every message, self-message and note layout, payload fields kept across hops,
+the system-named box, and the GEN IDs a view can meet.
+
 The source is parsed with tests/helpers.py (research.md R-04), never the rendered SVG. A
 missing source makes every test fail, so the red run before authoring is visible.
 """
@@ -54,9 +59,45 @@ STATE_ON = re.compile(r"state\s*:\s*ON\b")
 BR = re.compile(r"<br\s*/?>", re.I)
 
 
+# Review fix round (TASK-03 step 7): constants for the regression tests of FND-03-01..07.
+# data-model.md section 5: the domain events.
+EVENTS = ("DeviceCommandAcknowledged", "DeviceCommandFailed", "DeviceStateChanged",
+          "DeviceCommandRequested")
+# Constitution V / GEN-04: from C2 down a message label names its protocol or technology.
+# The words are the protocols of assignment.md A-02..A-04 and SEQ-03 and the Technology
+# column of data-model.md sections 1.1 and 1.2 (Core DB: SQL, Event Bus: Kafka / RabbitMQ / NATS).
+PROTOCOL = re.compile(r"\b(HTTPS|REST|SQL|MQTT|WSS|WebSocket|Zigbee|Z-Wave|Thread|Matter|Wi-?Fi"
+                      r"|Kafka|RabbitMQ|NATS|APNs|FCM)\b")
+FIELD_BODY = re.compile(r"\{([^{}]*)\}")
+RETRIES = re.compile(r"\bretr(?:y|ies)\b", re.I)
+# A 'Note over A,B' box is as wide as the span from A to B, not as wide as its text
+# (FND-03-04: 39 characters overflowed the 250 px box over two neighbours). Allow this many
+# characters per line for each gap between neighbouring participants the note spans.
+NOTE_CHARS_PER_GAP = 28
+# The human's answer on FND-03-07 (SPEC commit 1270f67 on main, plan Requirements line):
+# a view satisfies GEN-01..GEN-07 and GEN-09; GEN-08 is the README index (TASK-06).
+VIEW_GEN_IDS = ["GEN-%02d" % n for n in (1, 2, 3, 4, 5, 6, 7, 9)]
+
+
 def flat(text):
     """Text without <br> tags and whitespace, so a topic wrapped over lines still matches."""
     return re.sub(r"\s+", "", BR.sub("", text))
+
+
+def payload_fields(text):
+    """Field names of the {...} payloads in a label: '{a, b: ON}' gives {'a', 'b'}."""
+    out = set()
+    for body in FIELD_BODY.findall(BR.sub(" ", text)):
+        for part in body.split(","):
+            name = part.split(":")[0].strip()
+            if re.match(r"^[A-Za-z]\w*$", name):
+                out.add(name)
+    return out
+
+
+def event_of(text):
+    """The data-model section 5 domain event a label names, or None."""
+    return next((e for e in EVENTS if e in text), None)
 
 
 def branch_messages(d, key):
@@ -378,6 +419,186 @@ class SequenceSwitchOnLightTest(unittest.TestCase):
         current state when it reconnects. The narrative notes this."""
         self.assertIn("reconnect", self.narrative().lower(),
                       "Edge case: the narrative must note that a disconnected client catches up when it reconnects")
+
+    # ================================================================= review fix round
+    # One regression test (or a few) per triaged finding FND-03-01..07. Each one failed on
+    # the source reviewed at 7e9c93c.
+    def happy_messages(self):
+        d = self.view()
+        fail = failure_branches(d)
+        return [m for m in d.messages if not in_branches(m, fail)]
+
+    # ----------------------------------------------------------------- FND-03-01
+    def test_fnd_03_01_acked_comes_from_the_ack_and_precedes_state_changed(self):
+        """data-model section 4: ACKED is reached on the ack and emits DeviceCommandAcknowledged;
+        on ACKED, DeviceStateChanged follows. So, on the happy path: hub->mqttBroker, then
+        mqttBroker->deviceControl (the ack), then deviceControl->coreDb 'ACKED', then
+        deviceControl->eventBus 'DeviceCommandAcknowledged', then DeviceStateChanged into eventBus."""
+        happy = self.happy_messages()
+
+        def first(after, what, pred):
+            found = next((m.index for m in happy if m.index > after and pred(m)), None)
+            self.assertIsNotNone(found, "FND-03-01: no %s after message %d on the happy path" % (what, after))
+            return found
+
+        at = first(-1, "hub->mqttBroker state report", lambda m: (m.source, m.target) == ("hub", "mqttBroker"))
+        at = first(at, "mqttBroker->deviceControl ack", lambda m: (m.source, m.target) == ("mqttBroker", "deviceControl"))
+        at = first(at, "deviceControl->coreDb 'ACKED'",
+                   lambda m: (m.source, m.target) == ("deviceControl", "coreDb") and "ACKED" in m.text)
+        at = first(at, "deviceControl->eventBus 'DeviceCommandAcknowledged'",
+                   lambda m: (m.source, m.target) == ("deviceControl", "eventBus")
+                   and "DeviceCommandAcknowledged" in m.text)
+        first(at, "'DeviceStateChanged' into eventBus",
+              lambda m: m.target == "eventBus" and "DeviceStateChanged" in m.text)
+
+    def test_fnd_03_01_acked_is_not_derived_from_device_state_changed(self):
+        """FND-03-01: the Device Control Service does not learn the ack from DeviceStateChanged."""
+        for m in self.view().messages:
+            if m.target == "deviceControl":
+                self.assertNotIn("DeviceStateChanged", m.text,
+                                 "FND-03-01: line %d derives the ack from DeviceStateChanged" % m.line)
+
+    # ----------------------------------------------------------------- FND-03-02
+    def test_fnd_03_02_queued_command_expires_with_the_ack_timeout(self):
+        """SEQ-06 'the light state does not change': a command that ends TIMED_OUT must not
+        switch the light ON when the hub reconnects. The command publish carries an expiry,
+        and a note over the broker says the queued command expires."""
+        d = self.view()
+        pubs = [m for m in d.messages if (m.source, m.target) == ("deviceControl", "mqttBroker")
+                and flat(COMMAND_TOPIC) in flat(m.text)]
+        self.assertTrue(pubs, "FND-03-02: no command publish on %s" % COMMAND_TOPIC)
+        for m in pubs:
+            self.assertIn("expiry", m.text.lower(),
+                          "FND-03-02: line %d: the command publish must carry its expiry" % m.line)
+        notes = [n for n in d.notes if "mqttBroker" in n.participants]
+        self.assertTrue(any("expire" in n.text.lower() for n in notes),
+                        "FND-03-02: a note over mqttBroker must say the queued command expires")
+
+    def test_fnd_03_02_failure_branch_claims_only_what_it_shows(self):
+        """FND-03-02: the failure branch names retries only if a retry is drawn, and a device
+        error only if a hub->mqttBroker error report is drawn."""
+        d = self.view()
+        for key in failure_branches(d):
+            msgs = branch_messages(d, key)
+            text = "\n".join([key[2]] + [m.text for m in msgs])
+            pairs = [(m.source, m.target) for m in msgs]
+            if RETRIES.search(text):
+                self.assertIn(("deviceControl", "mqttBroker"), pairs,
+                              "FND-03-02: the failure branch names retries but draws no republish")
+            if "device error" in text.lower():
+                self.assertIn(("hub", "mqttBroker"), pairs,
+                              "FND-03-02: the failure branch names a device error but draws no error report")
+
+    # ----------------------------------------------------------------- FND-03-03
+    def test_fnd_03_03_every_message_names_its_protocol(self):
+        """Constitution V and GEN-04/SEQ-07: every message between two participants, other than
+        a person's action, names its protocol or technology."""
+        d = self.view()
+        for m in d.messages:
+            sender = d.participant(m.source)
+            if m.source == m.target or (sender is not None and sender.kind == "actor"):
+                continue
+            self.assertRegex(m.text, PROTOCOL, "FND-03-03: line %d (%s->%s) names no protocol or technology"
+                             % (m.line, m.source, m.target))
+
+    # ----------------------------------------------------------------- FND-03-04
+    def test_fnd_03_04_self_messages_fit_on_one_line(self):
+        """FND-03-04: the autonumber badge of a self-message covers its second line."""
+        for m in self.view().messages:
+            if m.source == m.target:
+                self.assertNotRegex(m.text, BR, "FND-03-04: line %d: a self-message label must be one line"
+                                    % m.line)
+
+    def test_fnd_03_04_spanning_note_lines_fit_their_box(self):
+        """FND-03-04: a 'Note over A,B' box is as wide as its span, so each text line stays
+        within NOTE_CHARS_PER_GAP characters per participant gap. The span can grow with
+        other labels, so the budget uses the narrowest span the gaps allow."""
+        d = self.view()
+        order = [p.alias for p in d.participants]
+        problems = []
+        for n in d.notes:
+            if len(n.participants) < 2:
+                continue
+            gap = abs(order.index(n.participants[0]) - order.index(n.participants[-1]))
+            for line in BR.split(n.text):
+                if len(line.strip()) > NOTE_CHARS_PER_GAP * gap:
+                    problems.append("line %d: %d characters > %d for a note over %s: %r"
+                                    % (n.line, len(line.strip()), NOTE_CHARS_PER_GAP * gap,
+                                       ",".join(n.participants), line.strip()))
+        self.assertEqual(problems, [], "FND-03-04: note text too long for its box:\n" + "\n".join(problems))
+
+    # ----------------------------------------------------------------- FND-03-05
+    def test_fnd_03_05_event_bus_hops_keep_the_published_fields(self):
+        """FND-03-05: a message out of eventBus carries only fields that the publish of the same
+        event into eventBus carried."""
+        d = self.view()
+        for m in d.messages:
+            if m.source != "eventBus":
+                continue
+            event = event_of(m.text)
+            self.assertIsNotNone(event, "FND-03-05: line %d: eventBus message names no domain event" % m.line)
+            pubs = [p for p in d.messages if p.index < m.index and p.target == "eventBus" and event_of(p.text) == event]
+            self.assertTrue(pubs, "FND-03-05: line %d: %s reaches %s but is never published"
+                            % (m.line, event, m.target))
+            missing = payload_fields(m.text) - payload_fields(pubs[-1].text)
+            self.assertFalse(missing, "FND-03-05: line %d carries %s, which the publish on line %d does not"
+                             % (m.line, sorted(missing), pubs[-1].line))
+
+    def test_fnd_03_05_client_pushes_keep_the_event_fields(self):
+        """FND-03-05: a realtime->client push carries only fields of the event it forwards, and
+        names the deviceId (the Web App never saw the commandId)."""
+        d = self.view()
+        for m in d.messages:
+            if m.source != "realtime" or m.target not in ("mobile", "web"):
+                continue
+            self.assertIn("deviceId", payload_fields(m.text),
+                          "FND-03-05: line %d: the push to %s must carry deviceId" % (m.line, m.target))
+            events = [e for e in d.messages if e.index < m.index and (e.source, e.target) == ("eventBus", "realtime")]
+            self.assertTrue(events, "FND-03-05: line %d: no eventBus->realtime message before it" % m.line)
+            missing = payload_fields(m.text) - payload_fields(events[-1].text)
+            self.assertFalse(missing, "FND-03-05: line %d carries %s, which line %d does not"
+                             % (m.line, sorted(missing), events[-1].line))
+
+    def test_fnd_03_05_fan_out_sends_one_payload_to_both_clients(self):
+        """FND-03-05: in each 'par' fan-out, the Mobile App and the Web App get the same fields."""
+        d = self.view()
+        groups = {}
+        for m in d.messages:
+            if m.source == "realtime" and m.target in ("mobile", "web"):
+                par = next((r.block for r in reversed(m.blocks) if r.kind == "par"), None)
+                groups.setdefault(par, {}).setdefault(m.target, set()).update(payload_fields(m.text))
+        for par, by_client in groups.items():
+            if par is not None and len(by_client) == 2:
+                self.assertEqual(by_client["mobile"], by_client["web"],
+                                 "FND-03-05: the 'par' block on line %d sends different fields to "
+                                 "mobile and web" % d.blocks[par].line)
+
+    def test_fnd_03_05_pending_note_names_the_mobile_app(self):
+        """FND-03-05: only the Mobile App had a pending state, so a note over the Web App that
+        mentions it says it is the Mobile App's."""
+        for n in self.view().notes:
+            if "web" in n.participants and "pending" in n.text.lower():
+                self.assertIn("Mobile", n.text, "FND-03-05: line %d: the note over web must say the "
+                              "pending state is the Mobile App's" % n.line)
+
+    # ----------------------------------------------------------------- FND-03-06
+    def test_fnd_03_06_a_box_named_after_the_system_holds_the_client_apps(self):
+        """FND-03-06 and C2-b: the Mobile App and the Web App are inside the Smart Home Platform.
+        If a box label uses the system's canonical name, both apps sit in such a box too."""
+        d = self.view()
+        system = {e.alias: e.name for e in helpers.load_catalogue()}["smartHome"]
+        inside = {p.alias for p in d.participants if p.box and system in p.box}
+        if inside:
+            for alias in ("mobile", "web"):
+                self.assertIn(alias, inside, "FND-03-06: a box is labelled %r but %s is outside it"
+                              % (system, alias))
+
+    # ----------------------------------------------------------------- FND-03-07
+    def test_fnd_03_07_satisfies_lists_the_gen_ids_a_view_can_meet(self):
+        """FND-03-07: GEN-08 is the README index, which no diagram source meets."""
+        ids = self.view().satisfies or []
+        self.assertEqual(sorted(i for i in ids if i.startswith("GEN-")), VIEW_GEN_IDS,
+                         "FND-03-07: the '%% Satisfies:' line must list GEN-01..GEN-07 and GEN-09")
 
 
 if __name__ == "__main__":
