@@ -89,8 +89,9 @@ One JSON object per line, appended **only on `main`** by the orchestrator. Lanes
 | `human_decision` | the human's answer, quoted, with its source and UTC time, or `null` |
 | `verification` | commands run and their real results |
 | `limitation` | what did not work or was not verified, or `null` |
-| `status` | `proposed`, `applied`, `rejected` or `deferred` |
+| `status` | `proposed`, `applied`, `rejected`, `deferred` or `escalated` (a pipeline step handed the decision to the human; the answer is its own `human` line) |
 | `artifacts` | repository-relative paths |
+| `parent_task` | optional: the ids of the lines this one follows from, comma-separated |
 
 ## 9. Roles and write scopes
 
