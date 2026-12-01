@@ -67,7 +67,7 @@ Filled by the implementer (lane agent) on branch `task/TASK-01-toolchain-foundat
 
 ### Commits
 
-`d7577da` skeleton · `3e476e4` toolchain pin · `834dd3c` helper tests (red) · `2f8a958` helpers (green) · `1185db7` catalogue and consistency checks · `8ebe651` render script · `ac12a27` README · then this Evidence commit.
+`d7577da` skeleton · `3e476e4` toolchain pin · `834dd3c` helper tests (red) · `2f8a958` helpers (green) · `1185db7` catalogue and consistency checks · `8ebe651` render script · `ac12a27` README · `c67a7d9` Evidence · after the human's answer: `f87791c` README Satisfies placement · then the Evidence update that records it.
 
 ### T002: pinned renderer
 
@@ -135,12 +135,33 @@ Direct `node_modules/.bin/mmdc -i <snippet> -o <tmp>/<name>.svg`:
 
 The listed context, plus `specs/001-smart-home-architecture/tasks.md` lines 24–49 (Phases 1–2, T001–T009). This plan's `- Tasks:` line names those lines as the definition of its tasks. Nothing else was read.
 
-### Open items
+### Resolved: Satisfies line and front matter
 
-- **Conflict, for the human to decide before TASK-05 and TASK-08 (the flowchart views):**
-  - Constitution II and `CLAUDE.md` say a source *starts with* `%% Satisfies:`.
+- The conflict was:
+  - Constitution II and `CLAUDE.md` said a source *starts with* `%% Satisfies:`.
   - Contract G-2 requires flowchart titles in YAML front matter.
   - Mermaid reads front matter only on line 1 (T009 negative probe above).
   - G-1 and `verify.py` accept the line anywhere in the first 10 lines.
-  - No TASK-01 deliverable depends on the answer.
+- Human answer (chat, AskUserQuestion, 2026-12-01T10:21:44Z, log `20261201T102144Z-human-TASK-01-blocker-1`): "Yes. Amend the wording in Constitution II and CLAUDE.md to 'within the first 10 lines, after any front matter' in a SPEC: commit (PATCH bump to 1.0.2)."
+- Applied on `main` in `8494c33` (constitution 1.0.2): the line goes on line 1, or straight after YAML front matter, within the first 10 lines. Contract G-1 and `CLAUDE.md` changed too. This branch picks the commit up at the pipeline's rebase step. `README.md`, `plans/TASK-01-toolchain-foundation.md`, `scripts/verify.py` and `tests/` are not touched by it, so no conflict is expected.
+- Follow-up on this branch, 10:25:16Z: the README authoring note now states the amended rule (line 1, or straight after the front matter). It also says the render check fails a source whose front matter is not on line 1.
+- 10:25:32Z to 10:25:34Z, re-probe of that README claim with the pinned `mmdc`, using scratchpad files that were then deleted:
+  - A flowchart with front matter on line 1 and `%% Satisfies:` straight after it rendered (exit 0).
+  - The same flowchart with `%% Satisfies:` before the front matter failed (exit 1, `Error: Parse error on line 1:`).
+  - `verify.py`'s render group runs the same `mmdc -i <src> -o <out>` and fails on a non-zero exit.
+- For the reviewer: `verify.py` still checks only the 10-line window. It does not check that a source without front matter has the line on line 1, because `8494c33` left the check unchanged. That placement is a review item. TASK-01 does not change `verify.py`.
+
+### Re-run after the human's answer
+
+- 10:25:02Z: `node_modules/.bin/mmdc --version` printed `12.2.0`, and `python3 -m unittest tests.test_helpers tests.test_catalogue tests.test_consistency` gave `Ran 42 tests … OK`, exit 0.
+- 10:25:06Z, before the README follow-up: `python3 scripts/verify.py` passed every group and printed `GATE PASS`, exit 0.
+- The gate result after the README follow-up is recorded under "Final gate" below.
+
+### Final gate
+
+- 10:25:52Z on `f87791c`, with this Evidence update uncommitted in the working tree: `python3 scripts/verify.py` passed every group and printed `GATE PASS`, exit 0. The tests group reported `Ran 42 tests … OK`, and the diagrams and render groups noted `no diagram sources yet`.
+- At the same time, `python3 -m unittest tests.test_helpers tests.test_catalogue tests.test_consistency` exited 0.
+
+### Open items
+
 - `tasks.md` checkboxes, `plans/_status.md` and the log lines are for the orchestrator, on `main`.
