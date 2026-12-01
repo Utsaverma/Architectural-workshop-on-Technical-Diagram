@@ -25,10 +25,10 @@ description: "Task list for the Smart Home Automation Architecture Package"
 
 **Purpose**: Toolchain, folder skeleton, renderer
 
-- [ ] T001 Create the folder skeleton with `.gitkeep` files: `diagrams/c4/`, `diagrams/sequence/`, `diagrams/deployment/`, `diagrams/v2/`, `rendered/`, `docs/views/`, `docs/evidence/`; create `tests/__init__.py` (so `python3 -m unittest tests.<module>` works from the repo root)
-- [ ] T002 Add `package.json` with an exact-pinned devDependency `@mermaid-js/mermaid-cli` (the newest release that is at least 2 weeks old) and run `npm install` to create `package-lock.json` (network access: human go-ahead first)
-- [ ] T003 Implement `scripts/render.py` (Python 3.8, stdlib): render each `diagrams/<p>.mmd` (all, or the paths given as arguments) to `rendered/<p>.svg` with `node_modules/.bin/mmdc`, then prepend `<!-- source: diagrams/<p>.mmd sha256:<hex> -->` (research R-03); exit non-zero on any render error
-- [ ] T004 [P] Create the `README.md` skeleton with a "Tooling" section (Node.js and mermaid-cli versions copied from real `--version` output) and a "Render and verify" section (quickstart Scenarios 1–2)
+- [X] T001 Create the folder skeleton with `.gitkeep` files: `diagrams/c4/`, `diagrams/sequence/`, `diagrams/deployment/`, `diagrams/v2/`, `rendered/`, `docs/views/`, `docs/evidence/`; create `tests/__init__.py` (so `python3 -m unittest tests.<module>` works from the repo root)
+- [X] T002 Add `package.json` with an exact-pinned devDependency `@mermaid-js/mermaid-cli` (the newest release that is at least 2 weeks old) and run `npm install` to create `package-lock.json` (network access: human go-ahead first)
+- [X] T003 Implement `scripts/render.py` (Python 3.8, stdlib): render each `diagrams/<p>.mmd` (all, or the paths given as arguments) to `rendered/<p>.svg` with `node_modules/.bin/mmdc`, then prepend `<!-- source: diagrams/<p>.mmd sha256:<hex> -->` (research R-03); exit non-zero on any render error
+- [X] T004 [P] Create the `README.md` skeleton with a "Tooling" section (Node.js and mermaid-cli versions copied from real `--version` output) and a "Render and verify" section (quickstart Scenarios 1–2)
 
 ---
 
@@ -38,11 +38,11 @@ description: "Task list for the Smart Home Automation Architecture Package"
 
 **⚠️ CRITICAL**: No user story work can begin until this phase is merged
 
-- [ ] T005 Write `tests/helpers.py`: parse Mermaid sources (diagram type, title or front matter, `%% Satisfies` IDs with ranges, C4 element declarations alias → kind/label/technology/enclosing boundary, `Rel`/`BiRel` with label and technology, sequence participants and ordered messages with `alt`/`opt`/`par` blocks, flowchart nodes, labelled edges and nested subgraphs) and load the catalogue tables from `specs/001-smart-home-architecture/data-model.md` §1
-- [ ] T006 [P] Write `tests/test_helpers.py`: parser unit tests on inline fixture snippets for `C4Context`/`C4Container`/`C4Component`, `sequenceDiagram` and `flowchart` (including nested subgraphs and front matter)
-- [ ] T007 [P] Write `tests/test_catalogue.py`: data-model §1 aliases are unique valid identifiers, names are unique, and every key in `assignment.md` §7 appears with the same canonical name (ignoring the `*(optional)*` marker)
-- [ ] T008 [P] Write `tests/test_consistency.py`: for every `diagrams/**/*.mmd`, catalogue aliases carry canonical names, non-catalogue aliases do not collide (contracts G-4), and size limits hold (G-5); passes vacuously while no diagrams exist
-- [ ] T009 Smoke-check the toolchain: render throwaway snippets of `C4Context` (with a `%%` comment line), `sequenceDiagram` and `flowchart` (with front matter) to a temp dir, delete them, record the real result in `plans/TASK-01-toolchain-foundation.md` → Evidence, and run `python3 scripts/verify.py` (green)
+- [X] T005 Write `tests/helpers.py`: parse Mermaid sources (diagram type, title or front matter, `%% Satisfies` IDs with ranges, C4 element declarations alias → kind/label/technology/enclosing boundary, `Rel`/`BiRel` with label and technology, sequence participants and ordered messages with `alt`/`opt`/`par` blocks, flowchart nodes, labelled edges and nested subgraphs) and load the catalogue tables from `specs/001-smart-home-architecture/data-model.md` §1
+- [X] T006 [P] Write `tests/test_helpers.py`: parser unit tests on inline fixture snippets for `C4Context`/`C4Container`/`C4Component`, `sequenceDiagram` and `flowchart` (including nested subgraphs and front matter)
+- [X] T007 [P] Write `tests/test_catalogue.py`: data-model §1 aliases are unique valid identifiers, names are unique, and every key in `assignment.md` §7 appears with the same canonical name (ignoring the `*(optional)*` marker)
+- [X] T008 [P] Write `tests/test_consistency.py`: for every `diagrams/**/*.mmd`, catalogue aliases carry canonical names, non-catalogue aliases do not collide (contracts G-4), and size limits hold (G-5); passes vacuously while no diagrams exist
+- [X] T009 Smoke-check the toolchain: render throwaway snippets of `C4Context` (with a `%%` comment line), `sequenceDiagram` and `flowchart` (with front matter) to a temp dir, delete them, record the real result in `plans/TASK-01-toolchain-foundation.md` → Evidence, and run `python3 scripts/verify.py` (green)
 
 **Checkpoint**: Foundation ready. TASK-02, TASK-03 and TASK-05 can start, two lanes at a time.
 
