@@ -42,7 +42,7 @@ Phase 0 output. The Technical Context in [plan.md](plan.md) has no open NEEDS CL
 
 ## R-07 Preview pages
 
-- **Decision**: One page per source at `docs/views/<path>.md`. It contains an H1 title, a 3–6 line narrative, the embedded render (`![...](../../rendered/<path>.svg)` with the correct relative depth), and a fenced ` ```mermaid ` copy of the source. The check asserts that the fenced block equals the source, minus the header comment. (assignment.md D-04)
+- **Decision**: One page per source at `docs/views/<path>.md`. It contains an H1 title, a `## Narrative` section of 3–6 bullets, the embedded render (`![...](../../rendered/<path>.svg)` with the correct relative depth), and a fenced ` ```mermaid ` copy of the source. The check asserts that the fenced block equals the source exactly, including the `%% Satisfies:` line (contract G-7). (assignment.md D-04)
 - **Rationale**: The page works offline (SVG) and on GitHub (live Mermaid), and a check catches drift.
 - **Alternatives considered**: only the SVG (no live preview); only the fenced block (no offline view); a single combined page (lanes would conflict).
 

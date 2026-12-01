@@ -107,7 +107,7 @@ The minimum labelled relationships the Container view needs. Labels are guidance
 
 | # | From | To | Intent | Protocol |
 |---|---|---|---|---|
-| R-01 | `owner`, `member` | `mobile`, `web` | Controls devices, views status, manages rules | — (UI) |
+| R-01 | `owner`, `member` | `mobile`, `web` | Controls devices, views status, manages rules | UI |
 | R-02 | `mobile`, `web` | `apiGateway` | Calls API (commands, rules, devices) | HTTPS/REST + JWT |
 | R-03 | `mobile`, `web` | `realtime` | Receives live device state | WSS |
 | R-04 | `mobile`, `web` | `idp` | Signs in | OIDC |
