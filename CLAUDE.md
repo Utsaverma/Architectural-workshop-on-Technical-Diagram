@@ -23,7 +23,7 @@ npm ci                                          # install the pinned renderer (n
 
 - Names and aliases come only from `specs/001-smart-home-architecture/data-model.md` §1. A missing element is a `spec-gap`: stop, do not invent it.
 - Write the contract test from `contracts/diagram-contracts.md` first and see it fail. Then write the diagram.
-- Every `.mmd` starts with `%% Satisfies: <IDs>`. Re-render after every edit. Commit the source, render and preview together.
+- Every `.mmd` has `%% Satisfies: <IDs>` within its first 10 lines: on line 1, or straight after the YAML front matter (flowcharts), because front matter must stay on line 1. Re-render after every edit. Commit the source, render and preview together.
 - Path mirror: `diagrams/<p>.mmd` → `rendered/<p>.svg` → `docs/views/<p>.md`.
 - Python 3.8, standard library only (the local `python3` is 3.8.10).
 - Never commit `plans/_status.md` or `logs/ai-interactions.jsonl` from a task branch. Never commit secrets (`.mcp.json` uses environment-variable placeholders).

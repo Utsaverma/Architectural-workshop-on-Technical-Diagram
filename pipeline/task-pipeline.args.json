@@ -53,7 +53,7 @@
     "Write only the task plan's 'Write scope' paths plus its Evidence section.",
     "Check-first (Constitution III): write the contract test from contracts/diagram-contracts.md, run python3 scripts/verify.py and record the red result, then author the diagram until green.",
     "Element names and Mermaid aliases come only from specs/001-smart-home-architecture/data-model.md section 1; never invent an element; catalogue changes are spec changes (stop with spec-gap).",
-    "Every diagrams/**/*.mmd starts with a '%% Satisfies:' line; after any source edit run python3 scripts/render.py on it and update docs/views/<same path>.md; commit source, render and preview together.",
+    "Every diagrams/**/*.mmd has a '%% Satisfies:' line within its first 10 lines: on line 1, or straight after YAML front matter, which must stay on line 1 (Constitution II, 1.0.2); after any source edit run python3 scripts/render.py on it and update docs/views/<same path>.md; commit source, render and preview together.",
     "Out of scope (assignment.md section 3.2): no application code, no C4 Level 4 or class diagrams, no IaC, no API specs; scripts/ and tests/ hold the only Python.",
     "Python 3.8 standard library only for scripts and tests (the local python3 is 3.8.10).",
     "Lane branches never commit plans/_status.md or logs/ai-interactions.jsonl; return log lines instead.",

@@ -6,7 +6,7 @@ What each view file must contain. These are the "interfaces" of this feature: th
 
 | Rule | Contract | Req |
 |---|---|---|
-| G-1 | Within the first 10 lines, one comment line `%% Satisfies: <IDs>` appears. IDs are comma-separated; a range `C2-01..C2-09` is allowed. Every ID exists in `assignment.md`. (check) | GEN-09 |
+| G-1 | Within the first 10 lines, one comment line `%% Satisfies: <IDs>` appears: on line 1, or straight after YAML front matter, which must stay on line 1 to render. IDs are comma-separated; a range `C2-01..C2-09` is allowed. Every ID exists in `assignment.md`. (check) | GEN-09 |
 | G-2 | The view has a title: a `title ...` statement (C4, sequence) or YAML front matter `title:` (flowchart). (check, tests) | GEN-04 |
 | G-3 | Every relationship or message has a non-empty label. From C2 down, every C4 `Rel` has a non-empty technology argument. Every flowchart edge between two nodes has a label. (check, tests) | GEN-04, C2-07 |
 | G-4 | Elements declared with a catalogue alias carry the canonical name (data-model alias rules). Non-catalogue aliases never collide with catalogue aliases. (check, `tests/test_consistency.py`) | GEN-03 |

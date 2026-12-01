@@ -18,8 +18,10 @@ Rationale: the assignment is a Diagram-as-Code exercise (`assignment.md` GEN-01,
 
 - `assignment.md` is the requirements baseline. The source `.docx` is the origin and wins on
   conflict. Neither is edited by task work.
-- Every diagram source MUST start with a `%% Satisfies:` header listing the requirement IDs it
-  covers. Every ID MUST exist in `assignment.md`.
+- Every diagram source MUST carry a `%% Satisfies:` line within its first 10 lines, listing the
+  requirement IDs it covers. It goes on line 1, or straight after the YAML front matter when the
+  view uses front matter, because the renderer only reads front matter on line 1. Every ID MUST
+  exist in `assignment.md`.
 - Work outside `assignment.md` §3.1, or inside its out-of-scope list (§3.2), MUST NOT be done.
   That covers application code, C4 Level 4 / class diagrams, IaC and API contracts.
 
@@ -112,4 +114,4 @@ on it being true.
 - Compliance: the reviewer role checks every task against these principles. The phase close
   re-checks them against `assignment.md` §12.
 
-**Version**: 1.0.1 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-01
+**Version**: 1.0.2 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-01

@@ -29,7 +29,7 @@ The deployment view. It shows the fixed trust zones (client devices, Home LAN, I
 ## Steps (check-first)
 
 1. T025: write the test from contracts §5 (D-a..D-f and the zone placement table). Gate red. Record it.
-2. T026: write the source as a `flowchart TB` with YAML front matter `title:` and the fixed zone ids. Label every edge. Optional: multi-AZ notes and `observability` (D-g).
+2. T026: write the source as a `flowchart TB` with YAML front matter `title:` on line 1 and the `%% Satisfies:` line straight after the front matter (Constitution II, 1.0.2), using the fixed zone ids. Label every edge. Optional: multi-AZ notes and `observability` (D-g).
 3. T027: render and inspect.
 4. T028: write the preview. The narrative covers the trust boundaries, the hub's outbound-only mTLS link, and where secrets live.
 5. Gate green.
