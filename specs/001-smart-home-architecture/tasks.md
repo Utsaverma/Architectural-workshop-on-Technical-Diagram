@@ -79,13 +79,13 @@ description: "Task list for the Smart Home Automation Architecture Package"
 
 ### Tests for User Story 2 ⚠️
 
-- [ ] T017 [US2] Write `tests/test_seq_switch_on_light.py` for contracts §4 (S-a..S-h); confirm red
+- [X] T017 [US2] Write `tests/test_seq_switch_on_light.py` for contracts §4 (S-a..S-h); confirm red
 
 ### Implementation for User Story 2
 
-- [ ] T018 [US2] Author `diagrams/sequence/seq-switch-on-light.mmd` (happy path with a `par` fan-out to `mobile` and `web`, an `alt` timeout/offline branch, `202 Accepted {commandId}` + pending state, MQTT topics from data-model §5) until the tests pass
-- [ ] T019 [US2] Render to `rendered/sequence/seq-switch-on-light.svg` with `python3 scripts/render.py diagrams/sequence/seq-switch-on-light.mmd`
-- [ ] T020 [US2] Write `docs/views/sequence/seq-switch-on-light.md` (the narrative explains acceptance vs confirmation and the failure branch)
+- [X] T018 [US2] Author `diagrams/sequence/seq-switch-on-light.mmd` (happy path with a `par` fan-out to `mobile` and `web`, an `alt` timeout/offline branch, `202 Accepted {commandId}` + pending state, MQTT topics from data-model §5) until the tests pass
+- [X] T019 [US2] Render to `rendered/sequence/seq-switch-on-light.svg` with `python3 scripts/render.py diagrams/sequence/seq-switch-on-light.mmd`
+- [X] T020 [US2] Write `docs/views/sequence/seq-switch-on-light.md` (the narrative explains acceptance vs confirmation and the failure branch)
 
 **Checkpoint**: The behaviour view is complete and independent of the C4 diagrams.
 
