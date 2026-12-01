@@ -51,7 +51,7 @@ Status: all steps done (T010–T016). Review findings FND-02-01..06 fixed (see "
 
 Human decision on the C2 layout stop (`TASK-02:blocker:1`): "Widen the render window" (chat, AskUserQuestion, answered 2026-12-01T12:05:07Z, log `20261201T120507Z-human-TASK-02-blocker-1`). Done on `main` in `1270f67` (`scripts/puppeteer-config.json`, research R-02, quickstart). The lane was rebased onto `1270f67` before the C2 work; contracts and tests stayed as they were.
 
-Files changed (lane commits `2eb580e`, `d43a798`, `22a687a`, `a5a0b1c` and this Evidence update): `tests/test_c1_context.py`, `tests/test_c2_container.py`, `diagrams/c4/c1-context.mmd`, `rendered/c4/c1-context.svg`, `docs/views/c4/c1-context.md`, `diagrams/c4/c2-container.mmd`, `rendered/c4/c2-container.svg`, `docs/views/c4/c2-container.md`, and this Evidence section.
+Files changed (lane commits `2eb580e`, `d43a798`, `22a687a`, `a5a0b1c`, `5ebf233`, `57f4b09`, `c6fca11`, `db301f6`, `f391829`, `4f78a4f` and this Evidence update; `git diff --stat main...HEAD`: 9 files, 1779 insertions, all inside the write scope): `tests/test_c1_context.py`, `tests/test_c2_container.py`, `diagrams/c4/c1-context.mmd`, `rendered/c4/c1-context.svg`, `docs/views/c4/c1-context.md`, `diagrams/c4/c2-container.mmd`, `rendered/c4/c2-container.svg`, `docs/views/c4/c2-container.md`, and this Evidence section.
 
 Toolchain: `npm ci` at 2026-12-01T11:19:31Z added 192 packages (`mmdc` 12.2.0, bundled Mermaid 12.3.0). Baseline `python3 scripts/verify.py` at 2026-12-01T11:19:42Z: GATE PASS.
 
@@ -77,6 +77,13 @@ Layout notes:
 - Checks on the committed render (scratch script that reads the SVG shapes, curves and label positions): no relationship line runs through a shape, no label overlaps a shape, another label, the boundary title or a boundary edge, and no line runs through a label (label boxes estimated from character counts, with 3 px clearance). 8 line crossings remain: 3 between the two people, the two apps and the Identity Provider (the least possible with all three above the two apps), and 5 are crossings in open space (both "Uses" lines of the Household Member with the push line, Calls API with State changes, and two X shapes between the API Gateway, the services and the Core DB). The PNG at 2400 px was also checked by eye.
 - Mermaid 12.3 draws a relationship label with its left edge at the line's midpoint, so most `UpdateRelStyle` offsets move the label back to the centre or to the free side of a slanted line.
 
+Probes (test-writer, commit `57f4b09`):
+
+- 18 tests added (6 in C1, 12 in C2) for rules the first tests left to the gate or did not cover: G-1 IDs exist in `assignment.md`, G-2 title statement, G-6 render stamp, G-7 preview page, C2-e people as `Person`, the data-model §3 reference relationships R-01..R-14 with their protocols, assignment C2-03 (app HTTP calls only through the API Gateway) and C2-08 (C1 relationships refined). All 50 view tests passed on the sources of that time.
+- 12 probes each broke one source, preview or render on purpose; the intended test failed in every probe, the file was restored and `git diff --quiet` succeeded. Gate at 2026-12-01T13:01:04Z (166 tests) and on `57f4b09` at 2026-12-01T13:01:23Z: GATE PASS.
+
+Rebase: `git rebase main` at 2026-12-01T13:02:10Z moved nothing; the merge-base was already `main` at that time (`1270f67`). Gate after it: GATE PASS.
+
 Review fix round (FND-02-01..06, triage decision "fix" for all six):
 
 - Commits: `c6fca11` (regression tests), `db301f6` (C1 source, render, preview), `f391829` (C2 source, render, preview) and this Evidence update. Diff from `57f4b09` to `f391829`: 8 files, 258 insertions, 24 deletions.
@@ -94,8 +101,14 @@ Review fix round (FND-02-01..06, triage decision "fix" for all six):
 - Layout (C1): only the Identity Provider label changed, and it is now 8 px from its arrow (it was 1.6 px). There are no crossings. The scratch check flags the box around the three-line member -> smartHome label: the curve clips an empty corner of that box but no text line (the nearest is 15.6 px away). That was already so before this round.
 - Mermaid draws a `[technology]` line 17 px below the label's anchor, so after a two-line label or before a two-line technology the lines are 11 px apart instead of 12. Both cases (deviceControl <-> mqttBroker, hub -> devices) were checked at 3x: tight, but no glyphs touch.
 
+Final gate: `python3 scripts/verify.py` on `4f78a4f` at 2026-12-01T16:21:28Z and again at 2026-12-01T16:22:20Z: exit 0, PASS structure, diagrams, scope, tests (173 tests OK), render (2 sources rendered), GATE PASS. C2 now has 21 elements and 32 relationships (C1: 7 elements, 6 relationships); renderer `mmdc` 12.2.0.
+
 Open items:
 
 - The optional Email/SMS Gateway (`msgGateway`, C1-04 and R-11 COULD) is left out of C1 and C2; the C2 narrative says so.
 - GitHub's live Mermaid preview of the source block may place labels differently from the pinned `mmdc` render. Both previews now say so under `## Source`, and the committed SVG is the reference.
+- The C2 layout depends on 32 hand-tuned `UpdateRelStyle` offsets, the pinned `mmdc` 12.2.0 / Mermaid 12.3.0 and the 1800 px window in `scripts/puppeteer-config.json`. A renderer upgrade means re-checking the labels; `test_relationship_labels_sit_next_to_their_arrows` reads the committed SVG and catches a label that drifts more than 40 px from its arrow.
+- 10 line crossings remain in C2 (none through a shape or label).
+- FND-02-03 was closed by dropping "validates tokens" from the C1 label, not by adding an `apiGateway -> idp` arrow (both were offered in the finding).
+- `main` has moved since the lane's base `1270f67` (now `c380446`: the TASK-03 merge, plus `SPEC:` commits that change `assignment.md` D-04 and add contracts §7, the FC coverage contract for TASK-06). None of them touch this write scope. The lane needs a rebase and a gate run before merge; contracts §7 is outside this plan's context and was not checked against C1/C2.
 - Human sign-off. TODO: human.
