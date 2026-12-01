@@ -63,11 +63,14 @@ Filled by the implementer (lane agent) on branch `task/TASK-01-toolchain-foundat
 - `tests/__init__.py`, `tests/helpers.py`, `tests/test_helpers.py`, `tests/test_catalogue.py`, `tests/test_consistency.py`
 - `.gitkeep` in `diagrams/c4/`, `diagrams/sequence/`, `diagrams/deployment/`, `diagrams/v2/`, `rendered/`, `docs/views/`, `docs/evidence/`
 - this Evidence section
-- Not changed: `scripts/verify.py` (no check was wrong). No `scripts/puppeteer-config.json`, because Chromium rendered without one.
+- Written by the test-writer (probes), not by the implementer: `tests/test_render.py`, `tests/test_toolchain.py`, `tests/test_satisfies.py`, `tests/test_catalogue_contracts.py`, `tests/test_helpers_probe.py`.
+- Not changed: `scripts/verify.py` (no check was wrong; the G-1 placement check of the review fix round lives in `tests/helpers.py`, see below). No `scripts/puppeteer-config.json`, because Chromium rendered without one.
 
 ### Commits
 
 `d7577da` skeleton · `3e476e4` toolchain pin · `834dd3c` helper tests (red) · `2f8a958` helpers (green) · `1185db7` catalogue and consistency checks · `8ebe651` render script · `ac12a27` README · `c67a7d9` Evidence · after the human's answer: `f87791c` README Satisfies placement · then the Evidence update that records it.
+
+The pipeline's rebase onto `8494c33` gave these commits new hashes, in the same order: `a89e463` · `7c671d8` · `0ec98ae` · `ff712eb` · `61b04ef` · `bed6564` · `43828f6` · `2c10c12` · `6509cb8` · `8d2a5fe`. The probe and zone-fix commits named below as `0d6c1bc` (fix) and its Evidence are now `106070d` and `eb29f13` (probes: `1f3039e`, `8257dfc`, `d987297`). Hashes taken from `git reflog`.
 
 ### T002: pinned renderer
 
@@ -129,7 +132,7 @@ Direct `node_modules/.bin/mmdc -i <snippet> -o <tmp>/<name>.svg`:
   - one alias given two different names in the same view.
   An unlabelled flowchart node or an undeclared sequence participant shows its alias, so a catalogue alias used that way fails.
 - **G-5 counting**: C4 boundaries and flowchart subgraphs are not counted, while implicit sequence participants are. Diagram types not listed in data-model §2 get no limit.
-- **Unparsed lines**: lines the parser cannot read go to `Diagram.warnings` and do not fail a test. The G-8 render check catches syntax errors, so a later lane never has to edit `tests/helpers.py` just because the parser lacks a syntax.
+- **Unparsed lines**: lines the parser cannot read go to `Diagram.warnings` and `Diagram.unparsed`. Since the review fix round (FND-01-06), `check_aliases` fails such a line when it names a catalogue alias as a whole word, because the name it gives that alias cannot be checked. Other unparsed lines only warn. The G-8 render check catches syntax errors, so a later lane never has to edit `tests/helpers.py` just because the parser lacks a syntax, unless that syntax carries a catalogue alias.
 
 ### Context read
 
@@ -150,6 +153,7 @@ The listed context, plus `specs/001-smart-home-architecture/tasks.md` lines 24�
   - The same flowchart with `%% Satisfies:` before the front matter failed (exit 1, `Error: Parse error on line 1:`).
   - `verify.py`'s render group runs the same `mmdc -i <src> -o <out>` and fails on a non-zero exit.
 - For the reviewer: `verify.py` still checks only the 10-line window. It does not check that a source without front matter has the line on line 1, because `8494c33` left the check unchanged. That placement is a review item. TASK-01 does not change `verify.py`.
+- Closed in the review fix round (FND-01-02): `tests/helpers.py` `check_satisfies` checks the placement, and `tests/test_consistency.py` runs it on every view, so the gate's tests group fails a misplaced line. See "Fix round after review" below.
 
 ### Re-run after the human's answer
 
@@ -175,6 +179,44 @@ The listed context, plus `specs/001-smart-home-architecture/tasks.md` lines 24�
 - Not changed: `Subgraph.parent` is still the subgraph a `subgraph` line sits in. Mermaid could also nest a subgraph whose id is mentioned in an edge inside an earlier zone. No probe or contract covers that case.
 - Gate, 10:42:10Z, with the fix in the working tree (then committed unchanged as `0d6c1bc`): `python3 scripts/verify.py` passed every group and printed `GATE PASS`. The tests group reported `Ran 105 tests … OK`.
 
+### Fix round after review (FND-01-01 to FND-01-06)
+
+Pipeline step "TASK-01 #10 fix (review)", on the lane after the rebase onto `8494c33`. Every finding had the triage decision "fix". The review quoted `tests/helpers.py` as it was before `106070d` (its line numbers match `d987297`). Scratchpad files only, deleted afterwards. Baseline, 10:54:30Z: `python3 scripts/verify.py` printed `GATE PASS` (`Ran 105 tests … OK`).
+
+Renderer probes with the pinned `node_modules/.bin/mmdc` (12.2.0):
+
+- 10:54:46Z, C4: `Rel(alpha, beta, …)` and `Rel_Back(alpha, beta, …)` rendered (exit 0) with the same line coordinates. `Rel` has `marker-end` at the `beta` end. `Rel_Back` has only `marker-start` (the `arrowend` marker) at the `alpha` end, so it is drawn beta → alpha. `Rel_Neighbor` and `Rel_Back_Neighbor` do not render (exit 1, `Lexical error on line 5`). 10:55:19Z: `BiRel` has both markers.
+- 10:55:43Z: the three new `ZONES` fixtures of `tests/test_helpers.py` rendered (exit 0 each). The smallest cluster rectangle holding each node's centre matched `Node.parent` for all 9 nodes (0 mismatches).
+- 10:56:42Z: a multi-line `accDescr { … }` rendered in a flowchart, a sequence and a C4 source (exit 0 each). The parser warned on each description line, and in C4 the closing `}` was read as closing a boundary. The edge-id line `hub["Wrong Name"] e1@--> mqttBroker` rendered (exit 0), and `check_aliases` returned `[]` with the real catalogue.
+
+Test first:
+
+- Red, 10:58:13Z: with the new tests in `tests/test_helpers.py` and `tests/test_consistency.py`, and `tests/helpers.py` unchanged, `python3 -m unittest tests.test_helpers tests.test_consistency` gave `Ran 48 tests … FAILED (failures=6, errors=15)`.
+- FND-01-01 was already fixed in `106070d`. Its new fixtures pass on the lane (10:58:21Z, `Ran 2 tests … OK`). 10:58:33Z: the same `ZoneMembershipTests`, run against `tests/helpers.py` from `d987297` (before the fix), gave `FAILED (failures=2)`: `'store': 'zoneB'` and `'store': None` where the renderer draws `zoneA`.
+- 10:59:43Z: `tests.test_helpers` and `tests.test_consistency` passed, but all of `tests/` gave `Ran 116 tests … FAILED (failures=1)`. The probe test `tests.test_helpers_probe.C4ProbeTests.test_rel_label_with_a_comma_and_relindex` (test-writer's file, outside this write scope) expects `Rel_Back` source and target as written. So FND-01-03 takes the finding's second option: source and target stay as written, and `C4Rel.directed_pairs` gives the drawn arrows.
+- Green, 11:00:14Z: `python3 -m unittest tests.test_helpers tests.test_catalogue tests.test_consistency` gave `Ran 53 tests … OK`. All of `tests/` gave `Ran 116 tests … OK`.
+- Without the fix, 11:00:23Z: the final `tests/test_helpers.py`, run against `tests/helpers.py` from `eb29f13` (this step's base), gave `Ran 45 tests … FAILED (failures=5, errors=16)`.
+- View-level mutation probe, 11:00:33Z, repeated with the final message at 11:01:47Z: a scratch tree held `diagrams/deployment/probe.mmd`, with front matter, then a `%%` note, then `%% Satisfies: DEP-01`, then `hub["Wrong Name"] e1@--> mqttBroker`. It renders (mmdc exit 0). The old `tests/test_consistency.py` with the old helpers gave `Ran 2 tests … OK`, a false pass. The new ones gave `Ran 3 tests … FAILED (failures=2)`: "the '%% Satisfies: <IDs>' line must be on line 4, straight after the front matter (G-1)", and "line 7: the parser cannot read this line, so it cannot check the name of catalogue aliases 'hub', 'mqttBroker' … (G-4)".
+
+What changed, per finding:
+
+- **FND-01-01** (zone membership): the code fix is `106070d`, and the `Node.parent` comment states the renderer's rule. New in `tests/test_helpers.py`: `ZONES` fixtures and `ZoneMembershipTests`. They cover an edge in sibling zone A that names a node labelled later in zone B (A), a node labelled at the top level and then mentioned in a zone (that zone), and an inner zone beating its outer one (with `ancestors`).
+- **FND-01-02** (Satisfies placement): `helpers.check_satisfies(d)`. The line must be line 1, or the line straight after front matter that starts on line 1 and closes with `---`, within the first 10 lines, with at least one ID. `tests/test_consistency.py` runs it on every view. `SatisfiesPlacementTests` holds 4 good and 10 bad fixtures, among them a title line before the Satisfies line. This is the finding's option 2, because `scripts/verify.py` is not in this plan's write scope. The probe `tests/test_satisfies.py` has its own `placement_problem`, and the two agree on all 23 fixtures of both files (11:02:38Z, 0 disagreements).
+- **FND-01-03** (Rel_Back): `C4Rel.directed_pairs` gives `[(target, source)]` for `Rel_Back`, both directions for `BiRel`, and `[(source, target)]` otherwise. The `C4Rel` docstring says a direction check uses `directed_pairs`, never `(source, target)`. Test: `C4Tests.test_rel_direction_follows_the_drawn_arrow`.
+- **FND-01-04** (Node floor): `package.json` declares `"engines": {"node": ">=22.13.0"}`. 11:01:06Z to 11:01:07Z: `npm install --package-lock-only --offline --ignore-scripts --no-audit --no-fund` printed `up to date in 353ms` (offline, no network). `package-lock.json` changed only by the same `engines` block in its root entry (+3 lines). `npm ls --offline --depth=0` exited 0, and `mmdc --version` printed `12.2.0`. The README Tooling section states the minimum, and that an engine mismatch is only a warning under npm's default `engine-strict=false` (`npm config get engine-strict` printed `false` here). The `quickstart.md` and `plan.md` rows were corrected on `main` in `588e3dd` (SPEC). This lane picks that commit up at the next rebase and does not touch those files.
+- **FND-01-05** (Chromium cache): the README now says that npm packages go into `node_modules/` only, and that Puppeteer's install step downloads the browser once into `~/.cache/puppeteer`, outside the repository. That folder holds `chrome` and `chrome-headless-shell` on this machine, and `package-lock.json` marks `puppeteer` 25.17.0 `hasInstallScript: true`.
+- **FND-01-06** (unparsed lines and G-4): the parser records each line it cannot read in `Diagram.unparsed`: "not understood" lines in all three families, and unknown C4 macros. `check_aliases` reports such a line when it names a catalogue alias as a whole word. Tests: `AliasCheckTests.test_unparsed_lines_that_name_a_catalogue_alias_fail` (flowchart edge id, unknown C4 macro, unreadable sequence line) and `test_unparsed_lines_without_a_catalogue_alias_only_warn`. To keep that rule from failing plain description text, `_statements` now skips a multi-line `accDescr { … }` block up to its `}`. That also stops the `}` from closing a C4 boundary (`AccessibilityTextTests`).
+- The README authoring note now says that the tests group checks the Satisfies placement.
+
+Commits: `ef0f8cc` regression tests (red) · `03a8a36` helpers fix · `a28b86b` `package.json`, lockfile and README · then the Evidence commit that records them.
+
+Gate, 11:01:40Z to 11:01:42Z, with these changes in the working tree: `python3 -m unittest tests.test_helpers tests.test_catalogue tests.test_consistency` gave `Ran 53 tests … OK`. `python3 scripts/verify.py` passed every group and printed `GATE PASS`. The tests group reported `Ran 116 tests … OK`.
+
+Gate, 11:03:38Z to 11:03:40Z, on `a28b86b` with this Evidence update uncommitted: `python3 scripts/verify.py` passed every group and printed `GATE PASS`, exit 0. The tests group reported `Ran 116 tests … OK`, and the diagrams and render groups noted `no diagram sources yet`.
+
+Context read in this step: the listed context (`CLAUDE.md`, `CONTRIBUTING.md`, the constitution, contracts §0 and the contracts header lines above it, `quickstart.md`, `scripts/verify.py`), this plan, the files in its write scope, the test-writer's probe tests (to keep them green), and the diff of `588e3dd` on `main` (`plan.md` Technical Context and the `quickstart.md` prerequisites row). `node_modules/` sources were not read. The renderer was only run.
+
 ### Open items
 
 - `tasks.md` checkboxes, `plans/_status.md` and the log lines are for the orchestrator, on `main`.
+- After the next rebase onto `main` (`588e3dd`), `quickstart.md` and `plan.md` state the same Node floor as `package.json` and the README.
