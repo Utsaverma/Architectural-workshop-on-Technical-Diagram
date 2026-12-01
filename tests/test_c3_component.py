@@ -26,6 +26,17 @@ Probe additions (test-writer, TASK-04 #3):
   section 5 topic in its direction; the outcome events, topics and command order match the
   sequence diagram (the plan's read-only context);
 * plan step T024: the narrative traces the command path in order and names every state.
+
+Review-fix regression tests (implementer, TASK-04 #7, findings FND-04-01 .. FND-04-06):
+
+* FND-04-01 (C3-03): every C2 neighbour of the service that the catalogue keeps out of this view
+  (the Automation & Scheduling Engine) is named in the narrative as left out;
+* FND-04-02 (GEN-06): the label of a short arrow between neighbouring components stays beside
+  that arrow (layout read from the source: declaration order, $c4ShapeInRow, c4ShapeMargin);
+* FND-04-03 (GEN-06): no label line runs into its technology line (renderer model below);
+* FND-04-04 (C3-04, US3 scenario 2): the record step names the new commandId, and SENT comes
+  after the publish, in the labels and in the narrative, as in the sequence diagram;
+* FND-04-06 (GEN-07): the narrative opens with the view's purpose and scope.
 """
 import hashlib
 import re
@@ -81,6 +92,15 @@ REJECTIONS = (("authz", "403"), ("cmdValidator", "422"))
 NOT_STORED = (r"(?i)\bnothing\b[^.;]*\bstored\b|\bno command\b[^.;]*\bstored\b"
               r"|\bstores no command\b|\bnot stored\b")
 INTAKE = "apiGateway"
+# FND-04-03: how the pinned renderer lays out a relationship label (measured in the committed
+# render: the two lines of 'a<br/>b' sit at -6 / +6 px around the label point and the
+# technology at +17 px). Line i of N sits at LABEL_PITCH * (i - (N - 1) / 2) px.
+LABEL_PITCH = 12
+# FND-04-02: renderer defaults when the source does not set them (mermaid C4 configuration).
+DEFAULT_SHAPE_MARGIN = 50
+DEFAULT_SHAPES_IN_ROW = 4
+# FND-04-01, FND-04-06: wording that says the narrative leaves an element out of this view
+LEFT_OUT = r"(?i)\bleft out\b|\bleaves? out\b|\bnot (?:shown|drawn)\b"
 
 _BR = re.compile(r"<br\s*/?>", re.I)
 _STEP = re.compile(r"^\s*(\d+)[.)]\s")  # a leading step number: '3. Record PENDING'
@@ -667,6 +687,157 @@ class C3ComponentViewTest(unittest.TestCase):
             found.append((m.start(), name))
         self.assertEqual([n for _, n in sorted(found)], [n for n, _ in marks],
                          "the narrative traces the stages out of order")
+
+    # ================================================================= review fixes (TASK-04 #7)
+    # ----------------------------------------------------------------- review-fix helpers
+    def _layout_config(self):
+        """(c4ShapeMargin from the front matter, $c4ShapeInRow from UpdateLayoutConfig)."""
+        body = split_front_matter(self.d.text)[1]
+        front = self.d.text[:len(self.d.text) - len(body)]
+        m = re.search(r"(?m)^\s+c4ShapeMargin:\s*(\d+)\s*$", front)
+        margin = int(m.group(1)) if m else DEFAULT_SHAPE_MARGIN
+        m = re.search(r"(?m)^\s*UpdateLayoutConfig\(.*\$c4ShapeInRow\s*=\s*\"?(\d+)", body)
+        per_row = int(m.group(1)) if m else DEFAULT_SHAPES_IN_ROW
+        return margin, per_row
+
+    def _rel_offsets(self):
+        """{(source, target): (offsetX, offsetY)} from the UpdateRelStyle statements."""
+        out = {}
+        for m in re.finditer(r"(?m)^\s*UpdateRelStyle\(\s*(\w+)\s*,\s*(\w+)\s*,(.*)\)\s*$",
+                             self.d.text):
+            named = dict(re.findall(r"\$(\w+)\s*=\s*\"?(-?[\d.]+)\"?", m.group(3)))
+            out[(m.group(1), m.group(2))] = (float(named.get("offsetX", 0)),
+                                             float(named.get("offsetY", 0)))
+        return out
+
+    def _publish_step(self):
+        """The step number of the label that publishes the command on the commands topic."""
+        rels = self._stage_rels(re.escape(COMMANDS_TOPIC), "mqttBroker")
+        numbers = [int(m.group(1)) for m in (_STEP.match(_flat(r.label)) for r in rels) if m]
+        self.assertTrue(numbers, "no numbered label publishes the command on %s" % COMMANDS_TOPIC)
+        return min(numbers)
+
+    # ----------------------------------------------------------------- FND-04-01 (C3-03)
+    def test_preview_names_the_c2_neighbours_left_out(self):
+        """FND-04-01: each C2 neighbour of the Device Control Service that this view does not
+        show, because the catalogue keeps it out of C3 (the Automation & Scheduling Engine, which
+        issues rule commands), is named in a narrative bullet that says it is left out, so a
+        reader does not take the API Gateway for the only caller."""
+        c2, (_, (_, bullets, _, _)) = self._need_c2(), self._preview()
+        shown = {e.alias for e in self._outside()}
+        for_c3 = {e.alias for e in self.catalogue
+                  if "C3" in [v.strip() for v in e.views.split(",")]}
+        left = set()
+        for x in c2.rels:
+            for tail, head in x.directed_pairs:
+                other = head if tail == BOUNDARY else tail if head == BOUNDARY else None
+                if other and other != BOUNDARY and other not in shown and other not in for_c3:
+                    left.add(other)
+        for alias in sorted(left):
+            name = c2.element(alias).label
+            with self.subTest(left_out=alias):
+                self.assertTrue(any(name in b and re.search(LEFT_OUT, b) for b in bullets),
+                                "no narrative bullet says that %r (a C2 neighbour of the %s) is "
+                                "left out of this view" % (name, BOUNDARY_NAME))
+
+    # ----------------------------------------------------------------- FND-04-02 (GEN-06)
+    def test_neighbour_labels_stay_beside_their_arrow(self):
+        """FND-04-02: an arrow between neighbouring components (side by side in a row, or one
+        above the other) is short, because the gap between their boxes is two c4ShapeMargin.
+        Its label stays within one c4ShapeMargin of the arrow's midpoint, so it sits beside its
+        own arrow and not under the boxes or on the boundary border. The renderer places the
+        components in declaration order, $c4ShapeInRow per row."""
+        margin, per_row = self._layout_config()
+        grid = {e.alias: divmod(i, per_row) for i, e in enumerate(self._components())}
+        offsets = self._rel_offsets()
+        for r in self.d.rels:
+            a, b = grid.get(r.source), grid.get(r.target)
+            if a is None or b is None or abs(a[0] - b[0]) + abs(a[1] - b[1]) != 1:
+                continue
+            dx, dy = offsets.get((r.source, r.target), (0.0, 0.0))
+            with self.subTest(line=r.line, rel="%s -> %s" % (r.source, r.target)):
+                self.assertTrue(abs(dx) <= margin and abs(dy) <= margin,
+                                "line %d: the label of the short arrow %s -> %s is moved by "
+                                "(%g, %g), more than c4ShapeMargin %d from the arrow"
+                                % (r.line, r.source, r.target, dx, dy, margin))
+
+    # ----------------------------------------------------------------- FND-04-03 (GEN-06)
+    def test_label_lines_keep_clear_of_the_technology_line(self):
+        """FND-04-03: the renderer centres the N label lines on the label point (line i at
+        LABEL_PITCH * (i - (N - 1) / 2) px) and puts the technology 17 px below the point. A
+        last label line below the point is closer than one-line spacing and touches the
+        technology line, so a label's last non-empty line sits at or above the point (a
+        two-line label ends with an empty '<br/>' line)."""
+        for r in self.d.rels:
+            lines = _BR.split(r.label)
+            filled = [i for i, text in enumerate(lines) if text.strip()]
+            with self.subTest(line=r.line):
+                self.assertTrue(filled, "line %d: empty label" % r.line)
+                below = LABEL_PITCH * (filled[-1] - (len(lines) - 1) / 2.0)
+                self.assertLessEqual(below, 0, "line %d: the last label line sits %g px below the "
+                                     "label point and runs into the technology line; end the "
+                                     "label with an empty '<br/>' line" % (r.line, below))
+
+    # ----------------------------------------------------------------- FND-04-04 (C3-04)
+    def test_record_step_names_the_new_command_id(self):
+        """FND-04-04, C3-04 'persist (PENDING, commandId)', data-model section 4 (commandId is
+        created at PENDING): the numbered record step names the new commandId."""
+        rels = [r for r in self._stage_rels(r"\bPENDING\b", None) if _STEP.match(_flat(r.label))]
+        self.assertTrue(rels, "no numbered label records the command as PENDING")
+        for r in rels:
+            with self.subTest(line=r.line):
+                self.assertRegex(_flat(r.label), r"\bcommandId\b", "line %d: the record step does "
+                                 "not name the new commandId" % r.line)
+
+    def test_sent_follows_the_publish(self):
+        """FND-04-04, US3 scenario 2 ('in the order the sequence diagram shows'): the sequence
+        publishes the command and then records SENT. A numbered label that names SENT is not
+        numbered before the publish step, and an unnumbered one ties SENT to the publish."""
+        seq = self._sequence()
+        msgs = [m for m in seq.messages if BOUNDARY in (m.source, m.target)]
+        pub = next((m.index for m in msgs if COMMANDS_TOPIC in _seq_flat(m.text)), None)
+        sent = next((m.index for m in msgs if re.search(r"\bSENT\b", _seq_flat(m.text))), None)
+        self.assertTrue(pub is not None and sent is not None and pub < sent,
+                        "the sequence diagram no longer publishes before SENT")
+        publish = self._publish_step()
+        rels = [r for r in self.d.rels if re.search(r"\bSENT\b", _flat(r.label))]
+        self.assertTrue(rels, "no relationship label says when the command becomes SENT")
+        for r in rels:
+            m = _STEP.match(_flat(r.label))
+            with self.subTest(line=r.line):
+                if m:
+                    self.assertGreaterEqual(int(m.group(1)), publish, "line %d: SENT is on step %s, "
+                                            "before the publish (step %d)"
+                                            % (r.line, m.group(1), publish))
+                else:
+                    self.assertRegex(_flat(r.label), r"(?i)\bpublish", "line %d: this label names "
+                                     "SENT but does not say it follows the publish" % r.line)
+
+    def test_preview_narrative_marks_sent_after_the_publish(self):
+        """FND-04-04: the narrative, like the labels, has the command published on the commands
+        topic before it is marked SENT."""
+        _, (_, bullets, _, _) = self._preview()
+        text = " ".join(bullets)
+        pub, sent = text.find(COMMANDS_TOPIC), re.search(r"\bSENT\b", text)
+        self.assertGreaterEqual(pub, 0, "the narrative does not name %s" % COMMANDS_TOPIC)
+        self.assertIsNotNone(sent, "the narrative does not name SENT")
+        self.assertLess(pub, sent.start(), "the narrative marks the command SENT before it "
+                        "publishes it")
+
+    # ----------------------------------------------------------------- FND-04-06 (GEN-07)
+    def test_preview_narrative_opens_with_purpose_and_scope(self):
+        """FND-04-06, GEN-07 (narrative: purpose, scope, key decisions): the first bullet gives
+        the purpose ('Purpose ...'), names the service it decomposes, says why that service
+        (research R-05: it is on the sequence diagram's path) and what the view leaves out."""
+        _, (_, bullets, _, _) = self._preview()
+        self.assertTrue(bullets, "the '## Narrative' section has no bullets")
+        first = bullets[0]
+        self.assertRegex(first, r"(?i)^[-*+]\s+(?:\*\*)?purpose\b",
+                         "the first narrative bullet does not open with the view's purpose")
+        self.assertIn(BOUNDARY_NAME, first, "the first bullet does not name %s" % BOUNDARY_NAME)
+        self.assertRegex(first, r"(?i)\bsequence\b", "the first bullet does not say why this "
+                         "service was chosen (research R-05: the sequence diagram's path)")
+        self.assertRegex(first, LEFT_OUT, "the first bullet does not say what the view leaves out")
 
 
 if __name__ == "__main__":
