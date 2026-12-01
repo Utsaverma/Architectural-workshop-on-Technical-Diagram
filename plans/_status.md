@@ -4,7 +4,7 @@ Written only by the orchestrator, on `main` (CONTRIBUTING.md §5). Rows are matc
 
 | Item | Stage | Owner | Blockers | Last update |
 |---|---|---|---|---|
-| TASK-01 Toolchain and foundation (T001–T009) | awaiting-human | human | Implement done on task/TASK-01-toolchain-foundation (head c67a7d9); implementer-reported gate PASS 2026-12-01T10:17:47Z (42 tests OK), not yet re-run by the pipeline. Paused 10:19:30Z at TASK-01:blocker:1 (conflict): may a flowchart's `%% Satisfies:` line come straight after its YAML front matter (within the first 10 lines, as G-1 allows) rather than on line 1? Affects TASK-05, TASK-08. Review, sign-off and merge not reached | 2026-12-01 |
+| TASK-01 Toolchain and foundation (T001–T009) | awaiting-human | human | Blocker 1 answered 2026-12-01T10:21:44Z (constitution 1.0.2, 8494c33). Implement, probes (105 tests), review, probe fix (106070d) and rebase onto main 8494c33 done on task/TASK-01-toolchain-foundation (15 commits, head eb29f13); gate after rebase PASS exit 0 (10:43:36Z–10:43:38Z, 105 tests OK). Review: 7 findings FND-01-01..07 (2 Medium, 5 Low); proposed triage 4 fix, 3 for the human. Paused at TASK-01:triage:2 (recorded 10:46:47Z): TASK-01: triage 7 review finding(s). Sign-off and merge not reached | 2026-12-01 |
 | TASK-02 C4 Context and Container views, US1 MVP (T010–T016) | not-started | — | Waits for TASK-01 | 2026-12-01 |
 | TASK-03 Sequence: switch ON a light, US2 (T017–T020) | not-started | — | Waits for TASK-01 | 2026-12-01 |
 | TASK-04 C3 Component: Device Control Service, US3 (T021–T024) | not-started | — | Waits for TASK-01, TASK-02 | 2026-12-01 |
