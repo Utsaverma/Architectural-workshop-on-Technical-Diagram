@@ -119,13 +119,13 @@ description: "Task list for the Smart Home Automation Architecture Package"
 
 ### Tests for User Story 4 ⚠️
 
-- [ ] T025 [US4] Write `tests/test_deployment.py` for contracts §5 (D-a..D-f and the zone placement table); confirm red
+- [X] T025 [US4] Write `tests/test_deployment.py` for contracts §5 (D-a..D-f and the zone placement table); confirm red
 
 ### Implementation for User Story 4
 
-- [ ] T026 [US4] Author `diagrams/deployment/deployment.mmd` with the fixed zone ids and the infrastructure aliases from data-model §1.4, until the tests pass
-- [ ] T027 [US4] Render to `rendered/deployment/deployment.svg` with `python3 scripts/render.py diagrams/deployment/deployment.mmd`
-- [ ] T028 [US4] Write `docs/views/deployment/deployment.md` (the narrative covers the trust boundaries, the outbound-only mTLS hub link, and where secrets live)
+- [X] T026 [US4] Author `diagrams/deployment/deployment.mmd` with the fixed zone ids and the infrastructure aliases from data-model §1.4, until the tests pass
+- [X] T027 [US4] Render to `rendered/deployment/deployment.svg` with `python3 scripts/render.py diagrams/deployment/deployment.mmd`
+- [X] T028 [US4] Write `docs/views/deployment/deployment.md` (the narrative covers the trust boundaries, the outbound-only mTLS hub link, and where secrets live)
 
 **Checkpoint**: All five core views exist.
 
