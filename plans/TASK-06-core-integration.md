@@ -15,11 +15,13 @@ Prove the five views together cover every capability. Assemble `docs/architectur
 ## Read only this context
 
 - `CLAUDE.md`, `CONTRIBUTING.md`, `.specify/memory/constitution.md`
-- `assignment.md` §2.1, §9, §12
+- `assignment.md` §2.1, §3.2, §5.1–§5.6, §5.8, §9, §12
+- `specs/001-smart-home-architecture/contracts/diagram-contracts.md` (all; §7 is the coverage contract)
 - `specs/001-smart-home-architecture/data-model.md` §1, §2
+- `specs/001-smart-home-architecture/tasks.md` Phase 7
 - `specs/001-smart-home-architecture/quickstart.md` Scenario 4
 - every `docs/views/**/*.md` and `diagrams/**/*.mmd` (read only)
-- `tests/helpers.py`, `README.md`
+- `tests/helpers.py`, `tests/test_toolchain.py` (the README sections it requires), `README.md`
 
 ## Write scope
 
@@ -27,9 +29,9 @@ Prove the five views together cover every capability. Assemble `docs/architectur
 
 ## Steps (check-first)
 
-1. T029: write `tests/test_coverage.py` from the §2.1 matrix. Run it with `VERIFY_COMPLETE=1` before the views are complete, or against a deliberately trimmed copy, so the check is seen failing. Then confirm it passes on the merged views.
-2. T030: write `docs/architecture.md` in the order C1 → C2 → C3 → SEQ → DEP. Embed each render, link each preview, and add a "Key decisions" section (D-01..D-09).
-3. T031: complete the README index (sources, renders, previews, overview, `assignment.md`, spec artifacts).
+1. T029: write `tests/test_coverage.py` from contracts §7 (the §2.1 matrix as asserted elements, rules COV-a..COV-c). Run it with `VERIFY_COMPLETE=1` before the views are complete, or against a deliberately trimmed copy, so the check is seen failing. Then confirm it passes on the merged views.
+2. T030: write `docs/architecture.md` in the order C1 → C2 → C3 → SEQ → DEP. Embed each render, link each preview, and add a "Key decisions" section (D-01..D-09). Put no ` ```mermaid ` copies here: per D-04 they live only in the preview pages, where G-7 checks them.
+3. T031: complete the README index (sources, renders, previews, overview, `assignment.md`, spec artifacts). `docs/ai-mcp-notes.md` does not exist yet: add no link to it, and record the missing GEN-08 AI/MCP-notes link in Evidence as an open Quality item owned by TASK-09 (T044).
 4. T032: run `python3 scripts/verify.py --complete`. Walk `assignment.md` §12 Core and Quality, and tick only what is true. Record the result.
 
 ## Done when

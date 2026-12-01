@@ -97,3 +97,21 @@ Zone ids are fixed so placement can be checked. Each is a `subgraph <id>["<label
 | V-b | `diagrams/v2/seq-switch-on-light.mmd` meets the §4 rules for the cloud path, **plus** an `alt` block whose text contains `cloud unreachable` (case-insensitive), containing `mobile→localApi` and a message to `light`. After that block, a `cloudSync→mqttBroker` message syncs state. | AI-03 |
 | V-c | `diagrams/v2/deployment.mmd` meets every §5 rule, **plus** declares `localApi`, `localAutomation`, `cloudSync` and `localStore` inside `homeLan`. It also has an edge `mobile→localApi` labelled with `LAN`. | AI-03 |
 | V-d | The v1 sources declare none of the §1.5 aliases (v1 untouched). | AI-03 |
+
+## 7. Coverage: FC-01..FC-05 × view (TASK-06, `tests/test_coverage.py`)
+
+The `assignment.md` §2.1 matrix, cell by cell, as the elements the coverage test asserts. Notation: a bare alias must be declared in the view (C4 element or boundary, sequence participant, or flowchart node); `a→b` must exist as drawn (C4 `directed_pairs`, a sequence message, or a flowchart edge); `a↔b` may run either way; `x in zone` means the zone's subgraph id is among `x`'s ancestors (nesting allowed). `—` means the matrix has no ✔ there. `(review)` is checked by the reviewer, not by the test.
+
+| Capability | C1 Context | C2 Container | C3 Component | Sequence | Deployment |
+|---|---|---|---|---|---|
+| FC-01 Control devices | `owner`, `member`, `smartHome`, `hub`, `devices`; `owner↔smartHome`, `smartHome↔hub`, `hub↔devices` | `mobile`, `web`, `deviceControl`; `mobile→apiGateway`, `web→apiGateway`, `apiGateway→deviceControl`, `deviceControl→mqttBroker`, `mqttBroker↔hub` | `deviceControl` (boundary), `cmdApi`, `dispatcher`; `apiGateway→cmdApi`, `dispatcher→mqttBroker` | `owner`, `mobile`, `deviceControl`, `hub`, `light`; `owner→mobile`, `deviceControl→mqttBroker`, `hub→light` | `mobile`, `web` in `clientDevices`; `deviceControl` in `appSubnet`; `hub`, `devices` in `homeLan` |
+| FC-02 Real-time status | `smartHome↔hub`; (review) its label carries state or status | `realtime`, `deviceState`, `eventBus`; `eventBus→realtime`, `realtime↔mobile`, `realtime↔web`, and `deviceControl→eventBus` or `deviceState→eventBus` | `eventPublisher`; `eventPublisher→eventBus` | `realtime`, `deviceState`, `eventBus`; `realtime→mobile` **and** `realtime→web` | `realtime`, `deviceState`, `eventBus` in `appSubnet` |
+| FC-03 Schedules & rules | — | `automation`; `automation→deviceControl` | — | — | `automation` in `appSubnet` |
+| FC-04 Remote control | `owner↔smartHome`; (review) the label or narrative says the users reach the system over the internet | `apiGateway`; `mobile→apiGateway`, `web→apiGateway` | — | `apiGateway`, `mqttBroker`; `mobile→apiGateway`, `mqttBroker→hub` | zones `homeLan` and `cloudEdge`, and an `internet` node or subgraph; `apiGateway`, `mqttBroker` in `cloudEdge`; `hub↔mqttBroker` |
+| FC-05 Notifications | `push`; `smartHome↔push` | `notification`, `push`; `eventBus→notification`, `notification→push` | — | (review, COULD) the S-i `opt` notification; not asserted | `notification` in `appSubnet`; `push` in `externalServices` |
+
+| Rule | Contract | Req |
+|---|---|---|
+| COV-a | For every cell that is not `—` and not `(review)`, each listed alias, relationship and placement holds in that view's source (`data-model.md` §2 gives the paths), read with `tests/helpers.py`. A failure names the capability, the view and the missing item. (check) | FC-01..FC-05 |
+| COV-b | A view whose source does not exist is skipped, unless `VERIFY_COMPLETE=1` (set by `verify.py --complete`); then a missing view fails. (check) | FC-01..FC-05, DEL-01 |
+| COV-c | Every asserted cell is already required by that view's own contract (§1–§5). A coverage failure therefore means a view lost something its contract requires: the coverage task stops with `blocker` and names the owning task, and does not change the view. | FC-01..FC-05 |

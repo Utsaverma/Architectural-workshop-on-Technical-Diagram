@@ -135,9 +135,9 @@ description: "Task list for the Smart Home Automation Architecture Package"
 
 **Purpose**: Cross-view coverage, the overview, the index, and the core completeness check
 
-- [ ] T029 Write `tests/test_coverage.py`: the `assignment.md` §2.1 coverage matrix. For each FC-01..FC-05, the serving aliases are present in every view the matrix marks. A view that is not present is skipped unless `VERIFY_COMPLETE=1` (set by `verify.py --complete`)
-- [ ] T030 Write `docs/architecture.md`: an overview in C1 → C2 → C3 → SEQ → DEP order, embedding each render and linking each preview, plus a "Key decisions" section citing `assignment.md` §9 D-01..D-09
-- [ ] T031 Complete the `README.md` index: links to every source, render and preview, `docs/architecture.md`, `assignment.md` and the spec artifacts (GEN-08, DEL-04)
+- [ ] T029 Write `tests/test_coverage.py`: the `assignment.md` §2.1 coverage matrix as `contracts/diagram-contracts.md` §7 asserts it. For each FC-01..FC-05, the listed aliases, relationships and placements hold in every view the matrix marks. A view that is not present is skipped unless `VERIFY_COMPLETE=1` (set by `verify.py --complete`)
+- [ ] T030 Write `docs/architecture.md`: an overview in C1 → C2 → C3 → SEQ → DEP order, embedding each render and linking each preview (no ` ```mermaid ` copies, D-04), plus a "Key decisions" section citing `assignment.md` §9 D-01..D-09
+- [ ] T031 Complete the `README.md` index: links to every source, render and preview, `docs/architecture.md`, `assignment.md` and the spec artifacts (GEN-08, DEL-04). The AI/MCP-notes link waits for T044 and is recorded as an open item
 - [ ] T032 Run `python3 scripts/verify.py --complete`, walk `assignment.md` §12 Core and Quality, and record the real results in `plans/TASK-06-core-integration.md` → Evidence
 
 **Checkpoint**: The core assignment (Section A) is deliverable as it stands.

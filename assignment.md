@@ -54,7 +54,7 @@ The designed system must support the capabilities below (`SRC §2`). They are no
 
 ### 2.1 Capability → diagram coverage matrix
 
-Every ✔ is an expectation that the reviewer checks (§12).
+Every ✔ is an expectation that the reviewer checks (§12). The elements `tests/test_coverage.py` asserts for each cell are listed in `specs/001-smart-home-architecture/contracts/diagram-contracts.md` §7.
 
 | Capability | C1 Context | C2 Container | C3 Component | Sequence | Deployment |
 |---|---|---|---|---|---|
@@ -356,7 +356,7 @@ Naming: lowercase kebab-case. Paths mirror each other: `diagrams/<p>.mmd` → `r
 | D-01 | Primary diagram language | **Mermaid** for every diagram. Fall back to **C4-PlantUML** for C1–C3 only if Mermaid's C4 layout becomes unreadable. | Renders natively on GitHub. Matches the Mermaid Chart MCP named in the bonus. Mermaid's C4 support is marked experimental, so layout control is limited (`UpdateLayoutConfig`, element order). |
 | D-02 | C3 target service | **Device Control Service** | It is on the critical path of the sequence diagram, so C3 and SEQ reinforce each other. |
 | D-03 | Deployment notation | Mermaid `flowchart` with nested `subgraph`s as trust zones (`C4Deployment` also acceptable) | Nested zones show security boundaries most clearly (DEP-03). |
-| D-04 | Preview format | **Both**: SVG in `rendered/` **and** ` ```mermaid ` blocks in `docs/architecture.md` | The source allows either. Both cover offline viewing and GitHub viewing. |
+| D-04 | Preview format | **Both**: SVG in `rendered/` **and** a ` ```mermaid ` block in each `docs/views/<p>.md` preview page, an exact copy of the source that the gate checks (contract G-7). `docs/architecture.md` embeds the renders and links the preview pages. | The source allows either. Both cover offline viewing and GitHub viewing. One checked copy per source cannot go stale unnoticed. |
 | D-05 | AI-03 evolution topic | **Offline local fallback** (multi-home RBAC is COULD) | It touches C2, SEQ and DEP, so it shows real architectural change and resilience thinking. |
 | D-06 | Real-time channel | WebSocket through the Realtime Gateway. Push notification when the app is in the background. | A common, well-understood pattern for multi-client fan-out (FC-02). |
 | D-07 | Device connectivity | Hub-based, outbound-only MQTT over TLS with mTLS | Supports remote control (FC-04) with no inbound ports on the home network (DEP-03/04). |
