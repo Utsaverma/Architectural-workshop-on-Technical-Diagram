@@ -162,6 +162,19 @@ The listed context, plus `specs/001-smart-home-architecture/tasks.md` lines 24�
 - 10:25:52Z on `f87791c`, with this Evidence update uncommitted in the working tree: `python3 scripts/verify.py` passed every group and printed `GATE PASS`, exit 0. The tests group reported `Ran 42 tests … OK`, and the diagrams and render groups noted `no diagram sources yet`.
 - At the same time, `python3 -m unittest tests.test_helpers tests.test_catalogue tests.test_consistency` exited 0.
 
+### Fix after the probes: flowchart zone membership
+
+- Probe finding: `tests.test_helpers_probe.FlowchartProbeTests.test_zone_membership_follows_the_renderer` (written by the test-writer) failed because `tests/helpers.py` was wrong. `Node.parent` came from the subgraph where the node was first labelled (else first seen), and a later top-level label reset it to `None`. The pinned `mmdc` draws a node in the first subgraph, in closing order, whose own body mentions it, by label or only in an edge. A top-level line never takes it out. This affects D-b, D-f and V-c.
+- Red, 10:40:11Z: `python3 -m unittest tests.test_helpers_probe.FlowchartProbeTests` gave `Ran 6 tests … FAILED (failures=3)`, one per subtest (`'cloudEdge' != 'homeLan'`, `None != 'cloudEdge'` twice).
+- Fix (`0d6c1bc`, `tests/helpers.py` only): `_parse_flowchart` records the node ids each open subgraph's own body mentions. At the subgraph's `end` it gives each id not yet placed to that subgraph. So an inner subgraph wins over its outer one, an earlier zone wins over a later one, and top-level lines never move a node. An unclosed subgraph still warns, and its nodes are placed best effort at the end of the source. The unused `Node.labelled` field is gone. The tests were not changed.
+- Green, 10:41:19Z: `python3 -m unittest tests.test_helpers_probe` gave `Ran 25 tests … OK`. `python3 -m unittest tests.test_helpers tests.test_catalogue tests.test_consistency` gave `Ran 42 tests … OK`. All of `tests/` gave `Ran 105 tests … OK`.
+- Renderer cross-check, 10:41:51Z to 10:42:05Z, scratchpad files only, deleted afterwards: a stdlib script rendered each case with `node_modules/.bin/mmdc` (exit 0 each). It took the smallest cluster rectangle in the SVG that holds each node's centre and compared that with `Node.parent`. Result: 36 nodes, 0 mismatches. The cases were:
+  - the three probe sources;
+  - three nested sources: an inner subgraph beats its outer one; a node edge-mentioned in an outer body and labelled in a later zone stays in the earlier nested zone; a sibling zone that closes first beats a nested one;
+  - the `FLOWCHART` and `GRAPH` fixtures of `tests/test_helpers.py`.
+- Not changed: `Subgraph.parent` is still the subgraph a `subgraph` line sits in. Mermaid could also nest a subgraph whose id is mentioned in an edge inside an earlier zone. No probe or contract covers that case.
+- Gate, 10:42:10Z, with the fix in the working tree (then committed unchanged as `0d6c1bc`): `python3 scripts/verify.py` passed every group and printed `GATE PASS`. The tests group reported `Ran 105 tests … OK`.
+
 ### Open items
 
 - `tasks.md` checkboxes, `plans/_status.md` and the log lines are for the orchestrator, on `main`.
