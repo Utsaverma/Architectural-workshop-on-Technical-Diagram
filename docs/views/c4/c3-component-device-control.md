@@ -41,7 +41,7 @@ C4Component
     Component(eventPublisher, "Domain Event Publisher", "Event bus producer", "Publishes one command outcome event per finished command.")
     Component(dispatcher, "Command Dispatcher", "MQTT publisher (QoS 1)", "Sends a command to the hub on its command topic.")
     Component(responseConsumer, "Device Response Consumer", "MQTT subscriber (ack/state)", "Reads hub state reports and matches them to commands by commandId.")
-    Component(authz, "Authorization Checker", "Policy check (user ↔ home ↔ device)", "Checks the user may control this device in this home.")
+    Component(authz, "Authorization Checker", "Policy check (user ↔ home ↔ device)", "Checks the user may control this device in this home, using the userId and homeId the API Gateway forwards from the validated JWT.")
     Component(cmdValidator, "Command Validator", "Capability + schema validation", "Checks the device supports the command and the payload is valid.")
     Component(timeoutHandler, "Timeout & Retry Handler", "Scheduler", "Finds overdue SENT commands; retries with the same commandId, then times out.")
     Component(tracker, "Command Tracker", "State machine", "Owns each command's state: PENDING, SENT, ACKED, FAILED, TIMED_OUT.")
