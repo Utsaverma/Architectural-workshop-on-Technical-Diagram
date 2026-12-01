@@ -10,7 +10,7 @@ C4Context
   Person(owner, "Homeowner", "Owns the home. Uses the mobile and web apps to control devices, watch status and manage schedules and rules.")
   Person(member, "Household Member", "Lives in the home. Uses the mobile and web apps to control devices and watch status.")
 
-  System(smartHome, "Smart Home Platform", "Cloud system behind the mobile and web apps: remote device control, live status, schedules and rules, notifications.")
+  System(smartHome, "Smart Home Platform", "Mobile and web apps and their cloud backend: remote device control, live status, schedules and rules, notifications.")
   System_Ext(idp, "Identity Provider", "OIDC sign-in and token issuer (e.g. Auth0, Cognito, Keycloak).")
 
   System_Ext(hub, "Smart Home Hub", "Gateway on the home network. Holds an outbound, TLS-secured link to the platform.")
@@ -20,7 +20,7 @@ C4Context
 
   Rel(owner, smartHome, "Controls devices, views live status,<br/>manages schedules and rules<br/>(mobile and web apps, over the internet)")
   Rel(member, smartHome, "Controls devices and<br/>views live status<br/>(mobile and web apps, over the internet)")
-  Rel(smartHome, idp, "Signs users in,<br/>validates tokens")
+  Rel(smartHome, idp, "Signs users in")
   BiRel(smartHome, hub, "Sends device commands,<br/>receives device state<br/>(over the hub's outbound link)")
   Rel(hub, devices, "Switches, dims and reads<br/>devices on the home network")
   Rel(smartHome, push, "Sends notifications<br/>on device events")
