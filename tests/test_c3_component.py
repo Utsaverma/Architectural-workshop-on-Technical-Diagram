@@ -744,9 +744,11 @@ class C3ComponentViewTest(unittest.TestCase):
     def test_neighbour_labels_stay_beside_their_arrow(self):
         """FND-04-02: an arrow between neighbouring components (side by side in a row, or one
         above the other) is short, because the gap between their boxes is two c4ShapeMargin.
-        Its label stays within one c4ShapeMargin of the arrow's midpoint, so it sits beside its
-        own arrow and not under the boxes or on the boundary border. The renderer places the
-        components in declaration order, $c4ShapeInRow per row."""
+        The renderer puts a label's left edge at the arrow midpoint's x plus offsetX and its
+        centre line at the midpoint's y plus offsetY; both offsets stay within one
+        c4ShapeMargin, so the label sits beside its own arrow and not under the boxes or on the
+        boundary border. The renderer places the components in declaration order,
+        $c4ShapeInRow per row."""
         margin, per_row = self._layout_config()
         grid = {e.alias: divmod(i, per_row) for i, e in enumerate(self._components())}
         offsets = self._rel_offsets()
