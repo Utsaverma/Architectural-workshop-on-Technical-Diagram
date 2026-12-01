@@ -55,6 +55,14 @@ Any real diagram, preview page or overview. Changes to the catalogue: if `assign
 
 Filled by the implementer (lane agent) on branch `task/TASK-01-toolchain-foundation`. All times are UTC, taken from `date -u`. Throwaway files lived only in the session scratchpad, outside the repository.
 
+### Sign-off summary
+
+- **Files changed**: `git diff --shortstat main...HEAD` (merge base `8494c33`) gives 22 files, 5853 insertions, no deletions. They are the write-scope files listed under "Files changed" below, plus the test-writer's 5 probe files. `scripts/verify.py` is unchanged. There is no `scripts/puppeteer-config.json`.
+- **Check-first red**: 10:07:52Z (`0ec98ae`, was `834dd3c`). `python3 -m unittest tests.test_helpers` exited 1 (`ImportError`, `Ran 1 test … FAILED (errors=1)`), and `python3 scripts/verify.py` exited 1 (`GATE FAIL`). Green at 10:12:47Z (`ff712eb`, 35 tests OK). The two fix rounds were also red first: 10:40:11Z (`FAILED (failures=3)`) and 10:58:13Z (`Ran 48 tests … FAILED (failures=6, errors=15)`).
+- **Final gate**: 11:04:26Z to 11:04:28Z, the pipeline ran `python3 scripts/verify.py` on `8dc4b65`, the last commit before this summary. It exited 0 with `GATE PASS` and 116 tests OK. The commit that adds this summary changes only this Evidence section. Its own gate run goes back to the orchestrator with the step result.
+- **Render and readability**: TASK-01 adds no diagram source, render or preview page. So the gate's diagrams and render groups had nothing to check (`no diagram sources yet`, 11:03:38Z), and the readability rules (Constitution V) have nothing to apply to yet. The toolchain proof is the T009 smoke render below. The pinned `mmdc` 12.2.0 rendered a C4, a sequence and a front-matter flowchart (exit 0 each). The `render.py` stamps matched the source hashes, and the stamped SVGs parse as XML. `mmdc` writes no XML declaration, so the stamp on line 1 keeps the SVG well-formed; `render.py` refuses an SVG that has one. Rendering needs the Chromium that Puppeteer keeps in `~/.cache/puppeteer`, outside the repository.
+- **Open items**: see the last section.
+
 ### Files changed
 
 - `package.json`, `package-lock.json` (lockfile v3)
@@ -161,7 +169,7 @@ The listed context, plus `specs/001-smart-home-architecture/tasks.md` lines 24�
 - 10:25:06Z, before the README follow-up: `python3 scripts/verify.py` passed every group and printed `GATE PASS`, exit 0.
 - The gate result after the README follow-up is recorded under "Final gate" below.
 
-### Final gate
+### Gate after the README follow-up (superseded by the Sign-off summary)
 
 - 10:25:52Z on `f87791c`, with this Evidence update uncommitted in the working tree: `python3 scripts/verify.py` passed every group and printed `GATE PASS`, exit 0. The tests group reported `Ran 42 tests … OK`, and the diagrams and render groups noted `no diagram sources yet`.
 - At the same time, `python3 -m unittest tests.test_helpers tests.test_catalogue tests.test_consistency` exited 0.
@@ -208,7 +216,7 @@ What changed, per finding:
 - **FND-01-06** (unparsed lines and G-4): the parser records each line it cannot read in `Diagram.unparsed`: "not understood" lines in all three families, and unknown C4 macros. `check_aliases` reports such a line when it names a catalogue alias as a whole word. Tests: `AliasCheckTests.test_unparsed_lines_that_name_a_catalogue_alias_fail` (flowchart edge id, unknown C4 macro, unreadable sequence line) and `test_unparsed_lines_without_a_catalogue_alias_only_warn`. To keep that rule from failing plain description text, `_statements` now skips a multi-line `accDescr { … }` block up to its `}`. That also stops the `}` from closing a C4 boundary (`AccessibilityTextTests`).
 - The README authoring note now says that the tests group checks the Satisfies placement.
 
-Commits: `ef0f8cc` regression tests (red) · `03a8a36` helpers fix · `a28b86b` `package.json`, lockfile and README · then the Evidence commit that records them.
+Commits: `ef0f8cc` regression tests (red) · `03a8a36` helpers fix · `a28b86b` `package.json`, lockfile and README · `8dc4b65` the Evidence that records them.
 
 Gate, 11:01:40Z to 11:01:42Z, with these changes in the working tree: `python3 -m unittest tests.test_helpers tests.test_catalogue tests.test_consistency` gave `Ran 53 tests … OK`. `python3 scripts/verify.py` passed every group and printed `GATE PASS`. The tests group reported `Ran 116 tests … OK`.
 
@@ -218,5 +226,9 @@ Context read in this step: the listed context (`CLAUDE.md`, `CONTRIBUTING.md`, t
 
 ### Open items
 
-- `tasks.md` checkboxes, `plans/_status.md` and the log lines are for the orchestrator, on `main`.
-- After the next rebase onto `main` (`588e3dd`), `quickstart.md` and `plan.md` state the same Node floor as `package.json` and the README.
+- The lane is based on `8494c33`. `main` is at `588e3dd`, two commits ahead (`304c70d` CHORE, `588e3dd` SPEC Node floor). The lane needs a rebase before merge. After it, `quickstart.md` and `plan.md` state the same Node floor as `package.json` and the README.
+- Human sign-off (CONTRIBUTING.md §6 items 5 and 6) is still open. That includes confirming the six review fixes (FND-01-01 to FND-01-06) and the interpretations above: G-4, G-5 counting, unparsed lines, the G-1 placement check in `tests/` (FND-01-02), and `directed_pairs` for `Rel_Back` (FND-01-03).
+- `scripts/verify.py` G-1 still checks only the 10-line window. Placement is enforced by the gate's tests group (`tests/test_consistency.py`). Moving that check into `verify.py` would be a change outside this plan's write scope.
+- Not covered: Mermaid may nest a subgraph whose id is mentioned in an edge inside an earlier zone. `Subgraph.parent` does not follow that rule. No contract or probe needs it yet.
+- Every later lane runs `npm ci` before its first gate run, and needs Node `>=22.13.0`.
+- `tasks.md` checkboxes (T001–T009), `plans/_status.md` and the log lines are for the orchestrator, on `main`, after the merge.
