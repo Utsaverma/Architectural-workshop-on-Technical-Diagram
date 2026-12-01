@@ -11,6 +11,9 @@ pair marked with '<->' may be drawn either way. A check on direction reads direc
 Probe additions (test-writer): the section 0 rules the first version left to the gate for this
 view: G-1 (every Satisfies ID exists in assignment.md), G-2 (a C4 title is a 'title' statement),
 G-6 (the render stamp matches the current source) and G-7 (the preview page, T015).
+
+Review regression (FND-02-05): the preview names the committed SVG as the reference render.
+The C1-to-C2 consistency regressions (FND-02-02, FND-02-03) live in tests/test_c2_container.py.
 """
 from __future__ import annotations
 
@@ -87,6 +90,27 @@ def _preview_parts(text: str):
             bullets.append(line)
         images.extend(_IMAGE.findall(line))
     return h1, bullets, images, blocks
+
+
+def _section_prose(text: str, heading: str) -> str:
+    """The text of a '## <heading>' section of a preview page, outside fenced code blocks."""
+    out, inside, fence = [], False, None
+    for line in text.splitlines():
+        if fence is not None:
+            if re.match(r"^ {0,3}%s+\s*$" % re.escape(fence[0]), line) and \
+                    len(line.strip()) >= len(fence):
+                fence = None
+            continue
+        m = _FENCE_OPEN.match(line)
+        if m:
+            fence = m.group(1)
+            continue
+        if re.match(r"^#{1,2}\s", line):
+            inside = re.match(r"^##\s+%s\s*$" % re.escape(heading), line) is not None
+            continue
+        if inside:
+            out.append(line)
+    return "\n".join(out)
 
 
 class C1ContextTest(unittest.TestCase):
@@ -273,6 +297,17 @@ class C1ContextTest(unittest.TestCase):
         source = (helpers.ROOT / SOURCE).read_text(encoding="utf-8")
         self.assertEqual(blocks[0], source[:-1] if source.endswith("\n") else source,
                          "the ```mermaid block in %s differs from %s" % (PREVIEW, SOURCE))
+
+    # ------------------------------------------------------------ review regressions (FND-02)
+    def test_preview_names_the_reference_render(self) -> None:
+        """FND-02-05: the '## Source' section says the image is the reference render and that a
+        live Mermaid preview of the block may lay labels out differently."""
+        path, _ = self.preview()
+        prose = _section_prose(path.read_text(encoding="utf-8"), "Source")
+        self.assertRegex(prose, r"(?i)reference render",
+                         "'## Source' must say the committed SVG is the reference render")
+        self.assertRegex(prose, r"(?i)live\b.*\bpreview",
+                         "'## Source' must say a live Mermaid preview may differ")
 
 
 if __name__ == "__main__":

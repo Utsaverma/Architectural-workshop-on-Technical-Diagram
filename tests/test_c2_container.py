@@ -16,12 +16,18 @@ view (G-1 IDs exist in assignment.md, G-2 title statement, G-6 render stamp, G-7
 T016); C2-e people as Person(...); the data-model section 3 reference relationships R-01..R-14
 with their protocols (plan step 3, T013); assignment.md C2-03 (every app HTTP call goes through
 the API Gateway) and C2-08 (the Context relationships are refined to container level).
+
+Review regressions (FND-02-01..06): command acks and device look-ups of the Device Control
+Service; the Context description has the boundary's scope; the Identity Provider flows are
+refined; relationship labels sit next to their arrows in the render; the preview names the
+reference render; every data store names its owning services (C2-05).
 """
 from __future__ import annotations
 
 import hashlib
 import re
 import unittest
+import xml.etree.ElementTree as ET
 from urllib.parse import unquote
 
 from tests import helpers
@@ -170,6 +176,88 @@ def _narrative_bullets(text: str):
         if inside and re.match(r"^\s*[-*]\s+\S", line):
             bullets.append(line.strip())
     return bullets
+
+
+def _section_prose(text: str, heading: str) -> str:
+    """The text of a '## <heading>' section of a preview page, outside fenced code blocks."""
+    out, inside, fence = [], False, None
+    for line in text.splitlines():
+        if fence is not None:
+            if re.match(r"^ {0,3}%s+\s*$" % re.escape(fence[0]), line) and \
+                    len(line.strip()) >= len(fence):
+                fence = None
+            continue
+        m = _FENCE_OPEN.match(line)
+        if m:
+            fence = m.group(1)
+            continue
+        if re.match(r"^#{1,2}\s", line):
+            inside = re.match(r"^##\s+%s\s*$" % re.escape(heading), line) is not None
+            continue
+        if inside:
+            out.append(line)
+    return "\n".join(out)
+
+
+# FND-02-04: a relationship label must read as its arrow's label. The pinned renderer draws the
+# relationships in source order, each as a <line> (the first) or a quadratic <path>, followed by
+# its <text> lines (label, then [technology]); a text box is estimated from its character count.
+SVG_NS = "{http://www.w3.org/2000/svg}"
+REL_STROKE = "#444444"
+LABEL_CHAR_WIDTH = 6.5  # px per character at the 12px label font; the widest measured is ~6.7
+LABEL_LINE_HEIGHT = 17.0  # px, the measured box height of one 12px label line
+MAX_LABEL_GAP = 40.0  # px between a label's box and its own arrow
+
+
+def _render_relationships(svg_text: str):
+    """[(curve points, [(text, (x0, y0, x1, y1))...])...] in drawing order."""
+    root = ET.fromstring(svg_text)
+    out = []
+    for parent in root.iter():
+        current = None
+        for child in list(parent):
+            tag = child.tag.replace(SVG_NS, "")
+            marked = child.get("marker-end") or child.get("marker-start")
+            if tag in ("line", "path") and child.get("stroke") == REL_STROKE and marked:
+                current = (_curve_points(tag, child), [])
+                out.append(current)
+            elif tag == "text" and current is not None:
+                text = "".join(child.itertext())
+                x, y = float(child.get("x")), float(child.get("y"))
+                for tspan in child:
+                    y += float(tspan.get("dy") or 0)
+                half = len(text) * LABEL_CHAR_WIDTH / 2
+                mid = y + 2.0  # the measured box centre sits 2 px below the text's y
+                current[1].append((text, (x - half, mid - LABEL_LINE_HEIGHT / 2, x + half,
+                                          mid + LABEL_LINE_HEIGHT / 2)))
+            elif tag != "text":
+                current = None
+    return out
+
+
+def _curve_points(tag: str, el, steps: int = 200):
+    if tag == "line":
+        x1, y1, x2, y2 = (float(el.get(k)) for k in ("x1", "y1", "x2", "y2"))
+        return [(x1 + (x2 - x1) * i / steps, y1 + (y2 - y1) * i / steps) for i in range(steps + 1)]
+    nums = [float(n) for n in re.findall(r"-?\d+(?:\.\d+)?(?:e-?\d+)?", el.get("d"))]
+    (x0, y0, cx, cy, x2, y2) = nums[:6]  # 'M x0,y0 Q cx,cy x2,y2'
+    pts = []
+    for i in range(steps + 1):
+        t = i / steps
+        a, b, c = (1 - t) ** 2, 2 * (1 - t) * t, t ** 2
+        pts.append((a * x0 + b * cx + c * x2, a * y0 + b * cy + c * y2))
+    return pts
+
+
+def _gap(points, box) -> float:
+    """Shortest distance from a sampled curve to a box (0 when the curve enters the box)."""
+    best = None
+    for px, py in points:
+        dx = max(box[0] - px, 0.0, px - box[2])
+        dy = max(box[1] - py, 0.0, py - box[3])
+        d = (dx * dx + dy * dy) ** 0.5
+        best = d if best is None else min(best, d)
+    return best if best is not None else float("inf")
 
 
 class C2ContainerTest(unittest.TestCase):
@@ -470,6 +558,109 @@ class C2ContainerTest(unittest.TestCase):
         source = (helpers.ROOT / SOURCE).read_text(encoding="utf-8")
         self.assertEqual(blocks[0], source[:-1] if source.endswith("\n") else source,
                          "the ```mermaid block in %s differs from %s" % (PREVIEW, SOURCE))
+
+    # ------------------------------------------------------------ review regressions (FND-02)
+    def test_device_control_receives_acks_and_looks_up_devices(self) -> None:
+        """FND-02-01: the Device Control Service tracks each command's outcome, so the hub's
+        acks come back to it through the IoT MQTT Broker (mqttBroker -> deviceControl over
+        MQTT/TLS), and it checks the target device in the Device Registry Service
+        (deviceControl -> registry over HTTPS). The Component view refines both (data-model
+        section 3: "The C3, SEQ and DEP views refine them")."""
+        acks = [r for r in self.view().rels if ("mqttBroker", "deviceControl") in r.directed_pairs
+                and _names(r.technology, ("MQTT",)) and _names(r.technology, ("TLS",))]
+        self.assertTrue(acks, "no mqttBroker -> deviceControl arrow over MQTT/TLS for command acks")
+        lookups = [r for r in self.rels_between("deviceControl", "registry", False)
+                   if _names(r.technology, ("HTTPS",))]
+        self.assertTrue(lookups, "no deviceControl -> registry relationship over HTTPS")
+
+    def test_context_description_has_the_boundary_scope(self) -> None:
+        """FND-02-02, C2-08 with C1-01: the Container view puts the Mobile App and Web App inside
+        the Smart Home Platform boundary, so the Context view describes the platform as including
+        both apps, not as a system 'behind' them."""
+        self.view()
+        if not (helpers.ROOT / CONTEXT_SOURCE).is_file():
+            self.fail("%s does not exist yet (T012)" % CONTEXT_SOURCE)
+        system = helpers.load_view(CONTEXT_SOURCE).element(BOUNDARY[0])
+        self.assertIsNotNone(system, "the Context view declares no %s" % BOUNDARY[0])
+        for app in ("mobile", "web"):
+            with self.subTest(app=app):
+                self.assertTrue(self.inside(app), "%s must sit inside the boundary" % app)
+                self.assertRegex(system.description, r"(?i)\b%s\b" % app,
+                                 "the Context description of the platform must name the %s app"
+                                 % app)
+        self.assertNotRegex(system.description, r"(?i)\b(behind|in front of|used by|serves)\b",
+                            "the Context description places the platform outside the apps, but "
+                            "the Container boundary holds them")
+
+    def test_identity_flows_are_refined(self) -> None:
+        """FND-02-03, C2-08: each flow the Context view names on its Identity Provider arrow is
+        drawn at container level: sign-in as the apps' OIDC relationships (R-04), and token
+        validation, when C1 names it, as an API Gateway -> idp relationship (the gateway does the
+        JWT validation, C2-03)."""
+        self.view()
+        if not (helpers.ROOT / CONTEXT_SOURCE).is_file():
+            self.fail("%s does not exist yet (T012)" % CONTEXT_SOURCE)
+        context = helpers.load_view(CONTEXT_SOURCE)
+        labels = " ".join(r.label for r in context.rels if "idp" in (r.source, r.target))
+        self.assertTrue(labels, "the Context view has no Identity Provider relationship")
+        if re.search(r"(?i)\bsign", labels):
+            for app in CLIENTS:
+                with self.subTest(flow="sign-in", app=app):
+                    self.assertTrue(self.rels_between(app, "idp", False),
+                                    "C1 names sign-in, but %s -> idp is missing" % app)
+        if re.search(r"(?i)\b(validat\w*|verif\w*)\b", labels):
+            with self.subTest(flow="token validation"):
+                self.assertTrue(self.rels_between("apiGateway", "idp", True),
+                                "C1 names token validation (%r), but no apiGateway <-> idp "
+                                "relationship refines it" % labels)
+
+    def test_relationship_labels_sit_next_to_their_arrows(self) -> None:
+        """FND-02-04, GEN-06: in the committed render every relationship label (intent and
+        [technology]) lies within MAX_LABEL_GAP (40 px) of its own arrow, so it reads as that
+        arrow's label and not as a free caption."""
+        rels = self.view().rels
+        render = helpers.ROOT / RENDER
+        self.assertTrue(render.is_file(), "%s does not exist yet (T014)" % RENDER)
+        drawn = _render_relationships(render.read_text(encoding="utf-8"))
+        self.assertEqual(len(drawn), len(rels), "the render draws %d relationships, the source "
+                         "has %d" % (len(drawn), len(rels)))
+        for rel, (points, texts) in zip(rels, drawn):
+            with self.subTest(line=rel.line, rel="%s -> %s" % (rel.source, rel.target)):
+                self.assertTrue(texts, "the render draws no label for this relationship")
+                first = re.split(r"<br\s*/?>", rel.label)[0].strip()
+                self.assertEqual(texts[0][0].strip(), first, "render and source are out of order")
+                box = (min(b[0] for _, b in texts), min(b[1] for _, b in texts),
+                       max(b[2] for _, b in texts), max(b[3] for _, b in texts))
+                gap = _gap(points, box)
+                self.assertLessEqual(gap, MAX_LABEL_GAP, "the label %r sits %.0f px from its arrow"
+                                     % (first, gap))
+
+    def test_preview_names_the_reference_render(self) -> None:
+        """FND-02-05: the '## Source' section says the image is the reference render and that a
+        live Mermaid preview of the block may lay labels out differently."""
+        path, _ = self.preview()
+        prose = _section_prose(path.read_text(encoding="utf-8"), "Source")
+        self.assertRegex(prose, r"(?i)reference render",
+                         "'## Source' must say the committed SVG is the reference render")
+        self.assertRegex(prose, r"(?i)live\b.*\bpreview",
+                         "'## Source' must say a live Mermaid preview may differ")
+
+    def test_data_stores_name_their_owning_services(self) -> None:
+        """FND-02-06, C2-05: every data store shows its owning service: each container with a
+        relationship into the store is named, by its canonical name, in the store's
+        description."""
+        d = self.view()
+        names = {e.alias: e.name for e in self.catalogue}
+        for db in DATABASES:
+            store = d.element(db)
+            owners = sorted({tail for r in d.rels for tail, head in r.directed_pairs
+                             if head == db and tail in CONTAINERS})
+            with self.subTest(store=db):
+                self.assertIsNotNone(store, "%s is not declared" % db)
+                self.assertTrue(owners, "no service writes to %s" % db)
+                missing = [names[o] for o in owners if names[o] not in store.description]
+                self.assertEqual(missing, [], "the %s description %r does not name its owning "
+                                 "service(s)" % (names[db], store.description))
 
 
 if __name__ == "__main__":
