@@ -56,16 +56,16 @@ description: "Task list for the Smart Home Automation Architecture Package"
 
 ### Tests for User Story 1 (write first, see them fail) ⚠️
 
-- [ ] T010 [P] [US1] Write `tests/test_c1_context.py` for contracts §1 (C1-a..C1-g); run `python3 scripts/verify.py` and confirm it fails because the source is missing
-- [ ] T011 [P] [US1] Write `tests/test_c2_container.py` for contracts §2 (C2-a..C2-g); confirm red
+- [X] T010 [P] [US1] Write `tests/test_c1_context.py` for contracts §1 (C1-a..C1-g); run `python3 scripts/verify.py` and confirm it fails because the source is missing
+- [X] T011 [P] [US1] Write `tests/test_c2_container.py` for contracts §2 (C2-a..C2-g); confirm red
 
 ### Implementation for User Story 1
 
-- [ ] T012 [US1] Author `diagrams/c4/c1-context.mmd` (header `%% Satisfies: C1-01..C1-06, GEN-01, GEN-03, GEN-04, GEN-09`) until `tests/test_c1_context.py` passes
-- [ ] T013 [US1] Author `diagrams/c4/c2-container.mmd` (header `%% Satisfies: C2-01..C2-09, FC-01..FC-05, GEN-01, GEN-03, GEN-04, GEN-09`) using relationships R-01..R-14 from data-model §3, until `tests/test_c2_container.py` passes
-- [ ] T014 [US1] Run `python3 scripts/render.py diagrams/c4/c1-context.mmd diagrams/c4/c2-container.mmd` to produce `rendered/c4/c1-context.svg` and `rendered/c4/c2-container.svg`; inspect both for overlapping labels (GEN-06) and tune the layout
-- [ ] T015 [P] [US1] Write `docs/views/c4/c1-context.md` (H1, `## Narrative` with 3–6 bullets, image link, ` ```mermaid ` block equal to the source)
-- [ ] T016 [P] [US1] Write `docs/views/c4/c2-container.md` (same structure; the narrative maps capabilities FC-01..FC-05 to containers)
+- [X] T012 [US1] Author `diagrams/c4/c1-context.mmd` (header `%% Satisfies: C1-01..C1-06, GEN-01, GEN-03, GEN-04, GEN-09`) until `tests/test_c1_context.py` passes
+- [X] T013 [US1] Author `diagrams/c4/c2-container.mmd` (header `%% Satisfies: C2-01..C2-09, FC-01..FC-05, GEN-01, GEN-03, GEN-04, GEN-09`) using relationships R-01..R-14 from data-model §3, until `tests/test_c2_container.py` passes
+- [X] T014 [US1] Run `python3 scripts/render.py diagrams/c4/c1-context.mmd diagrams/c4/c2-container.mmd` to produce `rendered/c4/c1-context.svg` and `rendered/c4/c2-container.svg`; inspect both for overlapping labels (GEN-06) and tune the layout
+- [X] T015 [P] [US1] Write `docs/views/c4/c1-context.md` (H1, `## Narrative` with 3–6 bullets, image link, ` ```mermaid ` block equal to the source)
+- [X] T016 [P] [US1] Write `docs/views/c4/c2-container.md` (same structure; the narrative maps capabilities FC-01..FC-05 to containers)
 
 **Checkpoint**: The MVP. The package already answers what the system is and what it is made of.
 
