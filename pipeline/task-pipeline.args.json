@@ -1,0 +1,190 @@
+{
+  "_notes": [
+    "Args for the task-pipeline workflow (~/.claude/workflows/task-pipeline.js; schema in ~/.claude/workflows/task-pipeline.README.md). Keys starting with '_' are ignored by the script.",
+    "Before a run the driving session fills baseHead (`git rev-parse main`) and mode, and on relaunch decisions and checkpoints. Run mode 'plan' first; 'run' needs the human's go-ahead, logged with its UTC time.",
+    "triage.policy stays 'ask' unless the human delegates triage; switching it is the human's call.",
+    "lanesDir and stateDir are outside the repository on purpose."
+  ],
+  "name": "Architectural Workshop: Smart Home architecture package",
+  "mode": "plan",
+  "project": {
+    "repoRoot": "/Users/utsavverma/workspace/Architectural-workshop-on-Technical-Diagram",
+    "projectDir": ".",
+    "baseBranch": "main",
+    "baseCheckout": "/Users/utsavverma/workspace/Architectural-workshop-on-Technical-Diagram"
+  },
+  "baseHead": "FILL-IN: git rev-parse main",
+  "lanesDir": "/Users/utsavverma/workspace/Architectural-workshop-on-Technical-Diagram.lanes",
+  "stateDir": "/Users/utsavverma/.claude/workflows/state/arch-workshop",
+  "status": {
+    "file": "plans/_status.md",
+    "stages": {
+      "notStarted": "not-started",
+      "inProgress": "in-progress",
+      "awaitingHuman": "awaiting-human",
+      "done": "done"
+    },
+    "brief": "Written only by the orchestrator on main (CONTRIBUTING.md section 5). Rows are matched by the TASK ID at the start of the Item cell; keep the five columns and the Item text. Owner 'agent' while a lane works, 'human' while it waits for the human, 'orchestrator' once merged. Blockers: a short factual summary with UTC times (stage reached, commits, gate result with its time, findings and triage, the open question). Last update: today's UTC date. A row becomes done only when CONTRIBUTING.md section 6 holds."
+  },
+  "tasks": {
+    "planGlob": "plans/TASK-*.md",
+    "idPattern": "TASK-\\d{2}",
+    "dependsOnLabel": "- Depends on:",
+    "branchLabel": "- Branch:"
+  },
+  "naming": {
+    "branch": "task/{id}-{slug}",
+    "commit": "{id}: <type>(<scope>): <imperative summary, max 72 chars, no trailing period>"
+  },
+  "gate": {
+    "command": "python3 scripts/verify.py",
+    "runInStages": true,
+    "afterMerge": true,
+    "timeoutMinutes": 10
+  },
+  "dod": "CONTRIBUTING.md section 6, items 1 to 7 (plan steps done and Done-when holds; TASK-nn commits on the task branch inside the write scope; check-first red result recorded; python3 scripts/verify.py passes; reviewer and, for Security-relevant plans, security-reviewer ran with every finding fixed or accepted by the human; human sign-off logged; after merge tasks.md items marked [X], status row done, log lines appended). Phase level: assignment.md section 12.",
+  "log": {
+    "file": "logs/ai-interactions.jsonl",
+    "format": "CONTRIBUTING.md section 8: one JSON object per line with keys id (<YYYYMMDDTHHMMSSZ>-<agent>-<TASK-nn or topic>), timestamp (UTC from date -u), stage (build), agent, task, request, suggestion, human_decision (only the human's logged answer with source and UTC time, else null), verification (commands and their real results), limitation, status, artifacts (repository-relative paths)"
+  },
+  "rules": [
+    "Requirements come only from assignment.md (IDs) and the spec artifacts in specs/001-smart-home-architecture/; never edit the .docx; a conflict or gap: stop with spec-gap.",
+    "Controlled context: read only what the task plan's 'Read only this context' lists; a needed file outside it: stop with missing-info.",
+    "Write only the task plan's 'Write scope' paths plus its Evidence section.",
+    "Check-first (Constitution III): write the contract test from contracts/diagram-contracts.md, run python3 scripts/verify.py and record the red result, then author the diagram until green.",
+    "Element names and Mermaid aliases come only from specs/001-smart-home-architecture/data-model.md section 1; never invent an element; catalogue changes are spec changes (stop with spec-gap).",
+    "Every diagrams/**/*.mmd starts with a '%% Satisfies:' line; after any source edit run python3 scripts/render.py on it and update docs/views/<same path>.md; commit source, render and preview together.",
+    "Out of scope (assignment.md section 3.2): no application code, no C4 Level 4 or class diagrams, no IaC, no API specs; scripts/ and tests/ hold the only Python.",
+    "Python 3.8 standard library only for scripts and tests (the local python3 is 3.8.10).",
+    "Lane branches never commit plans/_status.md or logs/ai-interactions.jsonl; return log lines instead.",
+    "Never invent times, commands, results or human decisions; take times from date -u; human-owned fields stay 'TODO: human' until the human's logged answer exists.",
+    "Network access only for npm install in TASK-01 and the MCP server in TASK-07, each after the human's go-ahead; otherwise stop with blocker.",
+    "No secrets anywhere: .mcp.json uses environment-variable placeholders; redact tokens in docs/evidence/.",
+    "Commits: 'TASK-nn: <type>(<scope>): <summary>'; never --no-verify, --force or git stash."
+  ],
+  "roles": {
+    "implementer": {
+      "name": "implementer (main agent role in CONTRIBUTING.md section 9)",
+      "files": [
+        "CLAUDE.md",
+        "CONTRIBUTING.md",
+        ".specify/memory/constitution.md"
+      ],
+      "writes": "the task plan's Write scope and its Evidence section",
+      "brief": "Read the task plan plans/TASK-nn-*.md first, then only the context it lists. Follow its Steps in order, test first."
+    },
+    "testWriter": {
+      "name": "test-writer",
+      "files": [
+        "CONTRIBUTING.md",
+        "specs/001-smart-home-architecture/contracts/diagram-contracts.md",
+        "tests/helpers.py"
+      ],
+      "writes": "test files under tests/ only",
+      "brief": "Probe the task's contract coverage: add tests for contract rules of this task's views that the existing tests miss. Report code-wrong failures with the rule id."
+    },
+    "reviewer": {
+      "name": "reviewer",
+      "files": [
+        "CONTRIBUTING.md",
+        ".specify/memory/constitution.md",
+        "specs/001-smart-home-architecture/contracts/diagram-contracts.md"
+      ],
+      "writes": "nothing (report-only)",
+      "brief": "Review against the task plan, the contracts (including the review-only rules C3-g, S-i, D-g), the constitution and the assignment.md acceptance criteria for the plan's requirement IDs; open the rendered SVGs for readability. Finding IDs FND-nn-mm (nn = task number). Decision and Verification stay 'TODO: human'."
+    },
+    "securityReviewer": {
+      "name": "security-reviewer",
+      "files": [
+        "CONTRIBUTING.md",
+        ".specify/memory/constitution.md"
+      ],
+      "writes": "nothing (report-only)",
+      "brief": "Only for plans marked 'Security-relevant: yes' (TASK-07): check .mcp.json, docs/evidence/ and docs/ai-mcp-notes.md for secrets, tokens, personal data or unsafe setup instructions. Finding IDs SEC-nn-mm; a High or Critical finding sets needsHuman."
+    },
+    "orchestrator": {
+      "name": "orchestrator",
+      "files": [
+        "CONTRIBUTING.md"
+      ],
+      "writes": "plans/_status.md, logs/ and the tasks.md checkboxes only"
+    }
+  },
+  "lanes": {
+    "max": 2,
+    "allowedTogether": [
+      ["TASK-02", "TASK-03"],
+      ["TASK-02", "TASK-05"],
+      ["TASK-03", "TASK-05"],
+      ["TASK-03", "TASK-04"],
+      ["TASK-04", "TASK-05"]
+    ],
+    "mergeOrder": [],
+    "rebaseOn": {}
+  },
+  "serialized": [],
+  "security": {
+    "when": "true only when the task plan's '- Security-relevant:' line starts with 'yes' (TASK-07)"
+  },
+  "triage": {
+    "policy": "ask",
+    "rule": "Fix every finding that breaks a contract rule, a MUST requirement or a constitution principle; fix SHOULD-level readability findings unless the human defers them; COULD items are deferred unless the human says otherwise. A scope or design question the spec does not settle goes to the human.",
+    "source": "none: triage is not delegated",
+    "logNote": "agent orchestrator"
+  },
+  "evidence": {
+    "role": "implementer",
+    "brief": "Fill the '## Evidence' section of the task's own plan file: files changed; the check-first red result (command, summary, UTC time); the final gate result (command, summary, UTC time); render/readability notes; open items. Keep it factual and short."
+  },
+  "merge": {
+    "message": "{id}: chore(build): merge {branch}",
+    "allowDirty": [
+      "plans/_status.md",
+      "logs/ai-interactions.jsonl"
+    ],
+    "removeWorktree": false,
+    "role": "implementer"
+  },
+  "rebase": {
+    "resolveRule": "Lanes write disjoint paths by design (plan.md Structure Decision). Any conflict means a write-scope violation: abort and report."
+  },
+  "afterMerge": [
+    {
+      "name": "mark tasks done",
+      "role": "orchestrator",
+      "brief": "On main: in specs/001-smart-home-architecture/tasks.md change '- [ ]' to '- [X]' for exactly the T-ids on the merged plan's '- Tasks:' line. Run python3 scripts/verify.py and report the real result.",
+      "commit": "{id}: chore(tasks): mark tasks done"
+    }
+  ],
+  "phaseClose": {
+    "steps": [
+      {
+        "name": "complete check",
+        "brief": "Run `python3 scripts/verify.py --complete` and, if TASK-08 is merged, `python3 scripts/verify.py --complete --bonus` in the repository root and report the real results. Change nothing."
+      },
+      {
+        "name": "definition of done audit",
+        "role": "reviewer",
+        "brief": "Audit the repository against assignment.md section 12 (Core, Quality, Bonus) and the constitution. Report each box as true, false or open, with the evidence path. Report only."
+      }
+    ],
+    "phaseRow": "Build (TASK-01 to TASK-09)"
+  },
+  "record": {
+    "commit": null
+  },
+  "limits": {
+    "agentsPerRun": 14,
+    "fixAttempts": 2,
+    "recheckRounds": 2,
+    "maxIterations": 12
+  },
+  "agentOpts": {
+    "default": {
+      "model": "opus"
+    }
+  },
+  "taskOverrides": {},
+  "decisions": {},
+  "checkpoints": {}
+}

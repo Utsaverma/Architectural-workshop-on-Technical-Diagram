@@ -1,0 +1,12 @@
+# Renderer install (pinned in package.json / package-lock.json)
+node_modules/
+
+# Python
+__pycache__/
+*.pyc
+
+# Local agent settings may hold personal tokens
+.claude/settings.local.json
+
+# OS
+.DS_Store

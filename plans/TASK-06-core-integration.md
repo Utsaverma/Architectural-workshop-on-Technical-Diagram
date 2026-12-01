@@ -1,0 +1,45 @@
+# TASK-06: Core integration (coverage, overview, README)
+
+- Depends on: TASK-02, TASK-03, TASK-04, TASK-05
+- Branch: task/TASK-06-core-integration
+- Tasks: T029–T032 (specs/001-smart-home-architecture/tasks.md, Phase 7)
+- Story: none (cross-cutting; closes Section A of the assignment)
+- Requirements: FC-01..FC-05 (coverage matrix §2.1), GEN-08, DEL-01, DEL-02, DEL-04, DEL-05
+- Security-relevant: no
+- Runs beside: nothing
+
+## Goal
+
+Prove the five views together cover every capability. Assemble `docs/architecture.md` and the README index. Pass the core completeness check.
+
+## Read only this context
+
+- `CLAUDE.md`, `CONTRIBUTING.md`, `.specify/memory/constitution.md`
+- `assignment.md` §2.1, §9, §12
+- `specs/001-smart-home-architecture/data-model.md` §1, §2
+- `specs/001-smart-home-architecture/quickstart.md` Scenario 4
+- every `docs/views/**/*.md` and `diagrams/**/*.mmd` (read only)
+- `tests/helpers.py`, `README.md`
+
+## Write scope
+
+`tests/test_coverage.py`, `docs/architecture.md`, `README.md`, and this plan's Evidence section.
+
+## Steps (check-first)
+
+1. T029: write `tests/test_coverage.py` from the §2.1 matrix. Run it with `VERIFY_COMPLETE=1` before the views are complete, or against a deliberately trimmed copy, so the check is seen failing. Then confirm it passes on the merged views.
+2. T030: write `docs/architecture.md` in the order C1 → C2 → C3 → SEQ → DEP. Embed each render, link each preview, and add a "Key decisions" section (D-01..D-09).
+3. T031: complete the README index (sources, renders, previews, overview, `assignment.md`, spec artifacts).
+4. T032: run `python3 scripts/verify.py --complete`. Walk `assignment.md` §12 Core and Quality, and tick only what is true. Record the result.
+
+## Done when
+
+`python3 scripts/verify.py --complete` exits 0. Every §12 Core item is true, and each Quality item is true or recorded as an open item.
+
+## Not in this task
+
+Changing any view. If coverage fails, stop with `blocker` and name the owning task.
+
+## Evidence
+
+<!-- Implementer fills this before sign-off. -->

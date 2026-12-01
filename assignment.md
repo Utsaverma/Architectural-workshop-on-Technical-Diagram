@@ -262,7 +262,9 @@ Confirm versions at setup time and record them in `README.md`. The next process 
 
 | Tool | Purpose | Install / use (verify before relying on it) | Needed for |
 |---|---|---|---|
-| Node.js (LTS) + **@mermaid-js/mermaid-cli** (`mmdc`) | Render `.mmd` → SVG/PNG | `npm i -g @mermaid-js/mermaid-cli` then `mmdc -i diagrams/c4/c1-context.mmd -o rendered/c1-context.svg`; or `npx -p @mermaid-js/mermaid-cli mmdc …` (downloads a headless Chromium) | GEN-02, GEN-05 (if Mermaid) |
+| Node.js (LTS) + **@mermaid-js/mermaid-cli** (`mmdc`) | Render `.mmd` → SVG | Exact version pinned as a devDependency in `package.json`; `npm ci` (downloads a headless Chromium once); `python3 scripts/render.py [diagrams/<p>.mmd …]` wraps `node_modules/.bin/mmdc -i <src> -o rendered/<p>.svg` and stamps the source hash | GEN-02, GEN-05 |
+| Python 3.8+ (standard library) | The quality gate and the check-first contract tests | `python3 scripts/verify.py [--complete [--bonus]]`; `python3 -m unittest tests.<module>` | GEN-*, every contract |
+| GitHub Spec Kit (`specify` CLI) + `task-pipeline` workflow | Spec-driven workflow: constitution → spec → plan → tasks; bounded task plans run in lanes with gate, review and sign-off | `.claude/skills/speckit-*`; `plans/TASK-nn-*.md`; `pipeline/task-pipeline.args.json` (see `CONTRIBUTING.md`) | Process |
 | GitHub / VS Code Markdown preview | Native Mermaid rendering in ` ```mermaid ` blocks | VS Code may need a Mermaid preview extension | GEN-02, DEL-02/05 |
 | PlantUML + C4-PlantUML *(only if PlantUML is chosen)* | Render `.puml` | Java + Graphviz; `java -jar plantuml.jar -tsvg file.puml`; C4 via `!include <C4/C4_Container>` (bundled stdlib) | Alternative for C1–C3 / DEP |
 | D2 *(only if chosen)* | Render `.d2` | `d2 input.d2 output.svg` | Alternative |
@@ -313,7 +315,12 @@ All diagrams use these names (GEN-03). The next process may refine the list. If 
 .
 ├── assignment.md                       # this spec
 ├── README.md                           # DEL-04: index, render instructions, tool versions
+├── CONTRIBUTING.md, CLAUDE.md          # SDD workflow rules and agent orientation
 ├── Assignment Architectural Workshop on Technical Diagrams (1).docx   # source (unchanged)
+├── .specify/memory/constitution.md     # Spec Kit constitution
+├── specs/001-smart-home-architecture/  # spec, plan, research, data model, contracts, quickstart, tasks
+├── plans/                              # _status.md + bounded task plans TASK-01..TASK-09
+├── pipeline/task-pipeline.args.json    # args for the task-pipeline workflow
 ├── diagrams/                           # DEL-01: sources only
 │   ├── c4/
 │   │   ├── c1-context.mmd
@@ -325,16 +332,20 @@ All diagrams use these names (GEN-03). The next process may refine the list. If 
 │   │   └── deployment.mmd
 │   └── v2/                             # AI-03 evolved diagrams (bonus)
 │       └── *.mmd
-├── rendered/                           # DEL-02: generated SVG/PNG, same base names as sources
-│   └── *.svg
+├── rendered/                           # DEL-02: SVGs mirroring diagrams/ paths, hash-stamped
 ├── docs/
-│   ├── architecture.md                 # DEL-05 + Markdown previews with narratives
-│   └── ai-mcp-notes.md                 # DEL-03 (bonus)
+│   ├── views/                          # DEL-02: one preview page per source, mirroring diagrams/ paths
+│   ├── architecture.md                 # DEL-05: overview C1 → C2 → C3 → SEQ → DEP
+│   ├── ai-mcp-notes.md                 # DEL-03 (bonus)
+│   └── evidence/                       # AI-04 evidence (bonus)
+├── tests/                              # check-first contract tests (unittest)
+├── logs/ai-interactions.jsonl          # AI interaction log (source for DEL-03 "Prompts used")
 └── scripts/
-    └── render.sh                       # GEN-05: renders every source into rendered/
+    ├── verify.py                       # the quality gate
+    └── render.py                       # GEN-05: renders sources into rendered/ with a source-hash stamp
 ```
 
-Naming: lowercase kebab-case. A rendered file keeps its source's base name (`c2-container.mmd` → `c2-container.svg`). v2 files keep the same base name inside `diagrams/v2/`.
+Naming: lowercase kebab-case. Paths mirror each other: `diagrams/<p>.mmd` → `rendered/<p>.svg` → `docs/views/<p>.md` (e.g. `diagrams/v2/c2-container.mmd` → `rendered/v2/c2-container.svg`). This keeps v1 and v2 apart and lets parallel task lanes write disjoint files.
 
 ---
 
@@ -369,6 +380,8 @@ Naming: lowercase kebab-case. A rendered file keeps its source's base name (`c2-
 ## 11. Execution plan for the next process
 
 Work in this order. Each work package (WP) closes the IDs it lists. All core work (WP-0 to WP-7) comes before any bonus work.
+
+> **Execution:** these WPs are carried out as the Spec Kit tasks in `specs/001-smart-home-architecture/tasks.md` and the bounded task plans in `plans/`. Mapping: WP-0/WP-1 → TASK-01; WP-2, WP-3 → TASK-02; WP-5 → TASK-03; WP-4 → TASK-04; WP-6 → TASK-05; WP-7 → TASK-06 (each story task also renders and previews its own views); WP-8, WP-9 → TASK-07; WP-10 → TASK-08; WP-11, WP-12 → TASK-09. Process rules are in `CONTRIBUTING.md`.
 
 | WP | Work | Closes | Depends on | Output |
 |---|---|---|---|---|
