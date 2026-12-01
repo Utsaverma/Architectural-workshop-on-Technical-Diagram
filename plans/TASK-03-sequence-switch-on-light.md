@@ -83,8 +83,38 @@ Implementer: lane agent (implementer role), lane branch `task/TASK-03-sequence-s
 3. **The Satisfies line follows the plan.** It uses the plan's Requirements line (`SEQ-01..SEQ-08, GEN-01..GEN-09`). The text of GEN-01..GEN-09 (assignment.md §5.1) was outside this task's read-only context, so it was not checked one ID at a time. The gate confirms that every ID exists.
 4. **Box labels.** The labels `Clients`, `Smart Home Platform` and `Home LAN` group participants only. They declare no aliases.
 
+Notes 1, 3 and 4 are superseded by FND-03-01, FND-03-07 and FND-03-06 in the review fix round below.
+
+### Review fix round (step 7)
+
+Findings FND-03-01..FND-03-08 reached this lane with the decision `fix`.
+
+- **Red**, 2026-12-01T12:13:25Z: 13 regression tests were added to `tests/test_seq_switch_on_light.py`: FND-03-01 (2), FND-03-02 (2), FND-03-03 (1), FND-03-04 (2), FND-03-05 (4), FND-03-06 (1) and FND-03-07 (1). On the reviewed source, `python3 -m unittest tests.test_seq_switch_on_light` gave `Ran 40 tests ... FAILED (failures=13)`. Every new test failed, and no earlier test did. `python3 scripts/verify.py` gave `FAIL tests` (`Ran 156 tests ... FAILED (failures=13)`) and `GATE FAIL`, exit 1 (2026-12-01T12:13:34Z). The tests were committed alone as `4daeae1`.
+- **Fix**, commit `8b018b6` (source, render and preview together):
+  - FND-03-01: after `hub→mqttBroker`, the broker hands the state report to the Device Control Service as the ack (`mqttBroker-)deviceControl`, MQTT subscription). The service then writes `ACKED` to Core DB and publishes `DeviceCommandAcknowledged`. After that, `DeviceStateChanged` follows through `deviceState` and `eventBus` to `realtime` (data-model §4), so S-d still holds. The `eventBus→deviceControl` message is gone.
+  - FND-03-02: the command publish carries `MQTT 5 message expiry = ack timeout`. The `else` note says that the queued command expires in the broker at the ack timeout, so a later reconnect cannot switch the light ON. The branch now covers the hub-offline case only, which is the case SEQ-06 names. It no longer names "retries exhausted", "the light does not answer the hub" or "FAILED on a device error", because none of them was drawn. `TIMED_OUT` meets SEQ-06's `TIMED_OUT/FAILED`.
+  - FND-03-03: every Event Bus message names `(Kafka / RabbitMQ / NATS)`, the B-BUS Technology value in data-model §1.2, with the vendors in parentheses (Constitution, D-09). The internal `202 Accepted` names `(HTTPS)`.
+  - FND-03-04: the self-messages (steps 3, 5, 6, 26) are one line. The failure note spans `mobile..realtime` and has shorter lines.
+  - FND-03-05: fields are kept across hops: `commandId` on `eventBus→realtime`, `homeId` and `deviceId` on `DeviceCommandFailed`, and `deviceId` on both `command.failed` pushes. Both clients get the same payload in each fan-out. The note now says that the Mobile App clears its pending state.
+  - FND-03-06: the boxes read `Smart Home Platform: client apps` (Mobile App, Web App) and `Smart Home Platform: cloud backend`, so the system name covers the same elements as in C2.
+  - FND-03-07: the Satisfies line (source and preview) is `SEQ-01..SEQ-08, GEN-01..GEN-07, GEN-09`.
+  - The preview narrative was rewritten for the new ack path, the expiry and the failure branch, with new step ranges (31 messages). Its `mermaid` block was written from the source file.
+- **Render**, 2026-12-01T12:14:53Z: `python3 scripts/render.py diagrams/sequence/seq-switch-on-light.mmd` gave "1 rendered, 0 failed", exit 0. The stamp `sha256:5f79876c…2fc354` matches `shasum -a 256` of the source. The viewBox is 3674 × 2998.
+- **Inspection**: PNGs were made with `mmdc` (`--size 3700`, and `-s 3` for close-ups) in the scratch folder and not committed. They show all 31 steps, both `par` blocks, the `opt` block and the `else` branch, and there is no syntax-error output. The note texts fit their boxes: the failure note box is 639 px wide, the "Both clients show" note box 250 px and the hub-offline note box 635.5 px. The self-message labels sit on one line above their badges, so no word is hidden. Residual: at 3x zoom, a badge still touches the lower edge of one or two glyphs where the label crosses the lifeline, for example the "tu" in "signature" at step 3.
+- **Green**, 2026-12-01T12:17:08Z: `python3 -m unittest tests.test_seq_switch_on_light` gave `Ran 40 tests ... OK`.
+- **Gate** (FND-03-08), 2026-12-01T12:17:35Z: `python3 scripts/verify.py` on `8b018b6`, with a clean tree, gave PASS for structure, diagrams, scope, tests (`Ran 156 tests ... OK`) and render ("1 source(s) rendered"). GATE PASS, exit 0. The commit that adds this Evidence changes only this section of the plan.
+
+Notes for review (fix round):
+
+1. **FND-03-01 ack wording.** The ack is the hub's message on the `.../state` topic, because data-model §5 has no separate ack topic. The Device Control Service receives it by subscription.
+2. **FND-03-02 guard.** This fix uses the reviewer's first option, the broker message expiry, and not a hub-side deadline check.
+3. **FND-03-04 note test.** This is a source heuristic, because research R-04 says tests read the sources, not the SVG. It allows 28 characters per participant gap that a note spans, and it uses the narrowest span the gaps allow, because the span shrinks when other labels get shorter. It also flagged the second line of the old hub-offline note (62 > 56 characters), which had rendered inside a wider 649.5 px box.
+4. **FND-03-06 test.** The test accepts either fix the reviewer named: a box that uses the system name holds both apps, or no box uses the system name.
+5. **FND-03-07 source.** The fix follows the human's answer in SPEC commit `1270f67` on `main` ("views satisfy GEN-01..GEN-07 and GEN-09"; its message says the answers were logged at 2026-12-01T12:05:07Z). This lane branch predates that commit, so the plan's Requirements line here still reads `GEN-01..GEN-09` until the lane is rebased. That line is outside this step's write scope.
+6. **FND-03-08 has no automated test.** A test cannot know which commit is the last one on the lane. The gate run above is on the last commit that changes the view. The pipeline's own gate run covers the final commit.
+
 ### Sign-off
 
-- Review (reviewer role): pending, later pipeline step
+- Review (reviewer role): ran. Findings FND-03-01..FND-03-08 were applied in the review fix round above.
 - Triage of review findings: TODO: human
 - Human sign-off (explain-back + merge decision): TODO: human
