@@ -85,6 +85,16 @@ Implementer: lane agent (implementer role), lane branch `task/TASK-03-sequence-s
 
 Notes 1, 3 and 4 are superseded by FND-03-01, FND-03-07 and FND-03-06 in the review fix round below.
 
+### Probe tests
+
+- Commit `4f67e69` adds 14 tests (27 in all). Eight probes each changed the source or preview once, ran the tests and restored the file (`git diff --quiet`, exit 0). Every probe made at least one test fail.
+- Probe P4 found a gap: with the happy-path `realtime-)web` push deleted, the original S-d test still passed, because the failure-branch push to `web` satisfied it. The new S-d and SEQ-01 tests fail on that change.
+- 2026-12-01T11:30:33Z: `python3 scripts/verify.py` gave GATE PASS (143 tests OK), exit 0.
+
+### Rebase onto main
+
+- 2026-12-01T11:32:07Z: `git rebase main` printed "Current branch task/TASK-03-sequence-switch-on-light is up to date." (main was `8cbe086`), exit 0. No commit was rewritten.
+
 ### Review fix round (step 7)
 
 Findings FND-03-01..FND-03-08 reached this lane with the decision `fix`.
@@ -112,6 +122,27 @@ Notes for review (fix round):
 4. **FND-03-06 test.** The test accepts either fix the reviewer named: a box that uses the system name holds both apps, or no box uses the system name.
 5. **FND-03-07 source.** The fix follows the human's answer in SPEC commit `1270f67` on `main` ("views satisfy GEN-01..GEN-07 and GEN-09"; its message says the answers were logged at 2026-12-01T12:05:07Z). This lane branch predates that commit, so the plan's Requirements line here still reads `GEN-01..GEN-09` until the lane is rebased. That line is outside this step's write scope.
 6. **FND-03-08 has no automated test.** A test cannot know which commit is the last one on the lane. The gate run above is on the last commit that changes the view. The pipeline's own gate run covers the final commit.
+
+### Final gate
+
+- 2026-12-01T12:19:36Z to 12:19:42Z (pipeline run) and 2026-12-01T12:20:20Z to 12:20:23Z (this step, clean tree): `python3 scripts/verify.py` on `7325a43` gave PASS for structure, diagrams, scope, tests (`Ran 156 tests ... OK`) and render ("1 source(s) rendered"). GATE PASS, exit 0.
+- The commit that adds this section changes only the Evidence section. The gate is run again on that commit, and its result goes back to the pipeline.
+
+### Files changed (`git diff --stat main...HEAD`)
+
+- `tests/test_seq_switch_on_light.py` (new, 40 tests)
+- `diagrams/sequence/seq-switch-on-light.mmd` (new)
+- `rendered/sequence/seq-switch-on-light.svg` (new, stamp `sha256:5f79876c…2fc354`, which matches the source)
+- `docs/views/sequence/seq-switch-on-light.md` (new)
+- `plans/TASK-03-sequence-switch-on-light.md` (Evidence section only)
+
+### Open items
+
+1. **The lane is behind main.** `main` now has `074b5e9` and `1270f67`. `1270f67` widens the render window (`scripts/puppeteer-config.json`, 1800x1400) and changes this plan's Requirements line to `GEN-01..GEN-07, GEN-09`. The committed SVG was rendered before that window change. After the next rebase, run `python3 scripts/render.py diagrams/sequence/seq-switch-on-light.mmd` and the gate again, and commit any changed render with its source and preview.
+2. **Render residual (FND-03-04).** At 3x zoom, a number badge still touches the lower edge of one or two glyphs where a self-message label crosses the lifeline, for example at step 3.
+3. **The failure branch draws only `TIMED_OUT`.** SEQ-06 says `TIMED_OUT/FAILED`. The fix round dropped the undrawn `FAILED` device-error case (FND-03-02). Whether `TIMED_OUT` alone meets SEQ-06 is for the human to confirm.
+4. **The ack path must match C3.** The broker now delivers the ack to the Device Control Service (FND-03-01). The C3 view (TASK-04) is built in another lane and was not read here, so the two views have not been compared.
+5. **Triage record.** The pipeline passed the decision `fix` for FND-03-01..FND-03-08 to this lane. The human's logged answer (log id and UTC time) is not in this lane, so the triage field below stays `TODO: human`.
 
 ### Sign-off
 
