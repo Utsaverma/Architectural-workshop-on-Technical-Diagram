@@ -8,7 +8,13 @@ Element aliases come from data-model.md section 1 through tests/helpers.py.
 DeploymentProbeTest (test-writer probe, TASK-05 #3) adds the DEP-01..DEP-08 acceptance
 criteria of assignment.md section 5.6, US4 scenarios 1 and 2, research.md R-06, the G-5
 "grouped in zones" clause, D-g for the IDs the view claims, and the T028 narrative items.
+
+DeploymentReviewFixTest (TASK-05 #7) holds the regression tests for the review findings
+FND-05-01..FND-05-04. Some of them read the committed render (G-6 keeps it current).
 """
+import base64
+import json
+import math
 import re
 import unittest
 
@@ -415,6 +421,193 @@ class DeploymentProbeTest(unittest.TestCase):
             with self.subTest(item=what):
                 self.assertTrue(any(t in narrative for t in terms),
                                 "plan step 4 (T028): the narrative must cover %s" % what)
+
+
+# ====================================================================== review fixes (TASK-05 #7)
+# Regression tests for the triaged review findings FND-05-01..FND-05-04 (decision: fix).
+RENDER = "rendered/deployment/deployment.svg"
+_SVG_EDGE = re.compile(r'<path\b[^>]*?(?<![\w-])id="[^"]*?L_([A-Za-z0-9]+)_([A-Za-z0-9]+)_\d+"[^>]*>')
+_LINK_STYLE = re.compile(r"^\s*linkStyle\s+(\d[\d\s,]*?)\s+(\S.*?)\s*;?\s*$", re.M)
+_ZONE_STYLE = re.compile(r"^\s*(?:style|linkStyle)\s+\S.*$", re.M)
+_STROKE = re.compile(r"(?<![\w-])stroke\s*:\s*(#[0-9A-Fa-f]{3,8})\b")
+# the colour word the Notation bullet must use for each stroke colour of a 'style' or
+# 'linkStyle' line; a new colour needs its word here and in the legend
+COLOUR_WORDS = {"#c62828": "red", "#2e7d32": "green", "#ef6c00": "orange", "#1565c0": "blue",
+                "#6a1b9a": "purple"}
+# FND-05-03: the apiGateway -> idp edge ran 3,106 units through the render
+MAX_EDGE_LENGTH = 2800
+
+
+def _svg_edges():
+    """[(source, target, points, style)] for every edge path of the committed render."""
+    text = (helpers.ROOT / RENDER).read_text(encoding="utf-8")
+    out = []
+    for m in _SVG_EDGE.finditer(text):
+        tag = m.group(0)
+        dp = re.search(r'\bdata-points="([^"]+)"', tag)
+        st = re.search(r'(?<![\w-])style="([^"]*)"', tag)
+        pts = []
+        if dp:
+            pts = [(p["x"], p["y"]) for p in json.loads(base64.b64decode(dp.group(1)).decode("utf-8"))]
+        out.append((m.group(1), m.group(2), pts, st.group(1) if st else ""))
+    return out
+
+
+def _length(points):
+    return sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(points, points[1:]))
+
+
+def _edge_colours(d):
+    """{edge index: stroke colour or None}, from the source's 'linkStyle <i,j,...> ...' lines."""
+    colours = {i: None for i in range(len(d.edges))}
+    for m in _LINK_STYLE.finditer(d.text):
+        stroke = _STROKE.search(m.group(2))
+        for i in re.split(r"[\s,]+", m.group(1).strip()):
+            if i and int(i) in colours:
+                colours[int(i)] = stroke.group(1).lower() if stroke else None
+    return colours
+
+
+def _bullets(text, heading):
+    return [ln.strip() for ln in _section(text, heading).splitlines() if ln.strip().startswith("- ")]
+
+
+class DeploymentReviewFixTest(unittest.TestCase):
+    """Regression tests for the review findings FND-05-01..FND-05-04 (TASK-05 #7)."""
+
+    @classmethod
+    def setUpClass(cls):
+        path = helpers.ROOT / VIEW
+        cls.diagram = helpers.load_view(VIEW) if path.is_file() else None
+        cls.catalogue = helpers.load_catalogue()
+
+    def view(self):
+        if self.diagram is None:
+            self.fail("%s does not exist yet (contracts section 5)" % VIEW)
+        return self.diagram
+
+    def render_edges(self):
+        if not (helpers.ROOT / RENDER).is_file():
+            self.fail("%s is missing (G-6)" % RENDER)
+        edges = _svg_edges()
+        self.assertTrue(edges, "no edge paths found in %s" % RENDER)
+        return edges
+
+    def preview(self):
+        path = helpers.ROOT / PREVIEW
+        self.assertTrue(path.is_file(), "G-7: %s is missing" % PREVIEW)
+        return path.read_text(encoding="utf-8")
+
+    def cluster_edges(self, d):
+        idx = [i for i, e in enumerate(d.edges) if "k8sCluster" in (e.source, e.target)]
+        self.assertTrue(idx, "the view has no edge that starts or ends on 'k8sCluster'")
+        return idx
+
+    # ------------------------------------------------------------------ FND-05-01
+    def test_fnd_05_01_hub_link_label_names_its_route(self):
+        d = self.view()
+        labels = [e.label for e in d.edges if {e.source, e.target} == {"hub", "mqttBroker"}]
+        self.assertTrue(labels, "D-d: an edge must connect 'hub' and 'mqttBroker'")
+        self.assertTrue(any(re.search(r"(?i)\brouter\b|\bnat\b", t) and re.search(r"(?i)\binternet\b", t)
+                            for t in labels),
+                        "FND-05-01: the hub link leaves the Home LAN through the Home Router's NAT "
+                        "and crosses the Internet; its label must say so; labels are %r" % labels)
+
+    def test_fnd_05_01_hub_uplink_names_its_link_technology(self):
+        d = self.view()
+        ups = [e for e in d.edges if e.source == "hub" and e.target == "homeRouter"]
+        self.assertTrue(ups, "FND-05-01: the 'hub -> homeRouter' LAN uplink edge is missing")
+        self.assertTrue(any(re.search(r"(?i)ethernet|wi-?fi", e.label) for e in ups),
+                        "FND-05-01/GEN-04: the LAN uplink label must name its link technology; "
+                        "labels are %r" % [e.label for e in ups])
+
+    def test_fnd_05_01_home_router_egress_continues_into_the_internet(self):
+        d = self.view()
+        outs = [e for e in d.edges if e.source == "homeRouter" and _placed_in(d, e.target, "internet")]
+        self.assertTrue(outs, "FND-05-01: the Home Router is a dead end; an edge must lead from "
+                              "'homeRouter' into the 'internet' zone")
+        self.assertTrue(any("egress" in e.label.lower() for e in outs),
+                        "FND-05-01: the router's onward edge must say it is NAT egress; labels "
+                        "are %r" % [e.label for e in outs])
+
+    # ------------------------------------------------------------------ FND-05-02
+    def test_fnd_05_02_cluster_edge_labels_name_the_services(self):
+        d = self.view()
+        bad = ["line %d: %s %s %s %r" % (e.line, e.source, e.arrow, e.target, e.label)
+               for e in (d.edges[i] for i in self.cluster_edges(d))
+               if not re.search(r"(?i)\bservices\b", e.label)]
+        self.assertEqual(bad, [], "FND-05-02: an edge on the Kubernetes Cluster border stands for "
+                                  "its services; its label must say 'services'")
+
+    def test_fnd_05_02_cluster_edges_have_their_own_colour(self):
+        d = self.view()
+        cluster = self.cluster_edges(d)
+        colours = _edge_colours(d)
+        found = sorted({str(colours[i]) for i in cluster})
+        self.assertTrue(len(found) == 1 and found[0] != "None",
+                        "FND-05-02: every cluster-level edge needs one shared 'linkStyle' stroke "
+                        "colour; found %r" % found)
+        shared = ["line %d: %s %s %s" % (d.edges[i].line, d.edges[i].source, d.edges[i].arrow,
+                                         d.edges[i].target)
+                  for i in colours if i not in cluster and colours[i] == found[0]]
+        self.assertEqual(shared, [], "FND-05-02: only cluster-level edges may use %s" % found[0])
+
+    def test_fnd_05_02_render_draws_cluster_edges_in_their_colour(self):
+        d = self.view()
+        colour = {_edge_colours(d)[i] for i in self.cluster_edges(d)}.pop()
+        self.assertIsNotNone(colour, "FND-05-02: the cluster-level edges have no 'linkStyle' colour")
+        wrong = []
+        for src, dst, _, style in self.render_edges():
+            coloured = re.search(r"(?<![\w-])stroke\s*:\s*%s\b" % re.escape(colour), style, re.I)
+            if bool(coloured) != ("k8sCluster" in (src, dst)):
+                wrong.append("%s -> %s" % (src, dst))
+        self.assertEqual(wrong, [], "FND-05-02: in %s only the k8sCluster edges are drawn in %s"
+                         % (RENDER, colour))
+
+    # ------------------------------------------------------------------ FND-05-03
+    def test_fnd_05_03_preview_links_the_full_size_render(self):
+        text = self.preview()
+        target = (helpers.ROOT / RENDER).resolve()
+        base = (helpers.ROOT / PREVIEW).parent
+        links = re.findall(r"(?<!!)\[[^\]]+\]\(([^)\s]+)\)", text)
+        self.assertTrue([t for t in links if (base / t).resolve() == target],
+                        "FND-05-03: %s must link the full-size SVG (a plain link, not only the "
+                        "scaled image)" % PREVIEW)
+
+    def test_fnd_05_03_no_edge_runs_across_the_whole_render(self):
+        long_edges = ["%s -> %s: %d units" % (s, t, _length(p)) for s, t, p, _ in self.render_edges()
+                      if _length(p) > MAX_EDGE_LENGTH]
+        self.assertEqual(long_edges, [], "FND-05-03: no edge may be longer than %d units in %s"
+                         % (MAX_EDGE_LENGTH, RENDER))
+
+    # ------------------------------------------------------------------ FND-05-04
+    def test_fnd_05_04_client_bullet_names_every_client_entry_point(self):
+        d = self.view()
+        index = helpers.catalogue_index(self.catalogue)
+        names = sorted({index[e.target].name if e.target in index else e.target for e in d.edges
+                        if _placed_in(d, e.source, "clientDevices") and _is_cloud(d, e.target)})
+        self.assertTrue(names, "DEP-05: an edge must connect the client devices with the cloud")
+        bullets = [b for b in _bullets(self.preview(), "Narrative") if "443" in b]
+        self.assertTrue([b for b in bullets if all(n in b for n in names)],
+                        "FND-05-04: the narrative bullet on client traffic (443) must name every "
+                        "client entry point %r, not only the WAF path" % names)
+
+    def test_fnd_05_04_notation_bullet_explains_the_styling(self):
+        d = self.view()
+        lines = _ZONE_STYLE.findall(d.text)
+        notation = [b for b in _bullets(self.preview(), "Narrative") if "notation" in b.lower()]
+        self.assertTrue(notation, "GEN-04: the narrative needs a Notation bullet (the legend)")
+        legend = notation[0].lower()
+        if any("stroke-dasharray" in ln for ln in lines):
+            self.assertIn("dashed", legend, "FND-05-04/GEN-04: the legend must explain the dashed "
+                                            "zone borders")
+        for colour in sorted({c.lower() for ln in lines for c in _STROKE.findall(ln)}):
+            with self.subTest(colour=colour):
+                self.assertIn(colour, COLOUR_WORDS, "add a colour word for %s to COLOUR_WORDS and "
+                                                    "the legend" % colour)
+                self.assertIn(COLOUR_WORDS[colour], legend,
+                              "FND-05-04/GEN-04: the legend must explain the %s (%s) styling"
+                              % (COLOUR_WORDS[colour], colour))
 
 
 if __name__ == "__main__":
