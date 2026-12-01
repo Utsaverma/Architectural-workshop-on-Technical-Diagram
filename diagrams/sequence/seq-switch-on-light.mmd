@@ -1,0 +1,73 @@
+%% Satisfies: SEQ-01..SEQ-08, GEN-01..GEN-07, GEN-09
+sequenceDiagram
+    title Switch ON a smart light: async command, device round trip, real-time confirmation
+    autonumber
+    actor owner as Homeowner
+    box Smart Home Platform: client apps
+        participant mobile as Mobile App
+        participant web as Web App
+    end
+    box Smart Home Platform: cloud backend
+        participant realtime as Realtime Gateway
+        participant apiGateway as API Gateway
+        participant deviceControl as Device Control Service
+        participant coreDb as Core DB
+        participant eventBus as Event Bus
+        participant notification as Notification Service
+        participant deviceState as Device State Service
+        participant mqttBroker as IoT MQTT Broker
+    end
+    box Home LAN
+        participant hub as Smart Home Hub
+        participant light as Smart Light
+    end
+    participant push as Push Notification Services
+
+    Note over mobile,realtime: Same user signed in on both apps,<br/>each with a WSS connection open
+    owner->>mobile: Tap Switch ON<br/>for the light
+    mobile->>apiGateway: HTTPS POST command {deviceId, state: ON}<br/>with JWT bearer token
+    apiGateway->>apiGateway: Validate JWT (signature, expiry, audience)
+    apiGateway->>deviceControl: Forward command {userId, homeId,<br/>deviceId, state: ON} (HTTPS/REST)
+    deviceControl->>deviceControl: Authorize: user may control deviceId in homeId
+    deviceControl->>deviceControl: Validate command: on/off supported, state: ON
+    deviceControl->>coreDb: Insert command {commandId, deviceId,<br/>state: ON, status: PENDING} (SQL)
+    deviceControl-->>apiGateway: 202 Accepted {commandId,<br/>status: PENDING} (HTTPS)
+    apiGateway-->>mobile: 202 Accepted {commandId, status: PENDING} (HTTPS)
+    Note over mobile: Light shown as pending,<br/>not yet ON
+    deviceControl-)mqttBroker: MQTT PUBLISH homes/{homeId}/devices/{deviceId}/commands<br/>{commandId, state: ON} (QoS 1, TLS,<br/>MQTT 5 message expiry = ack timeout)
+    deviceControl->>coreDb: Update status: SENT,<br/>ack timer started (SQL)
+
+    alt Hub online and the light acknowledges in time
+        mqttBroker-)hub: MQTT deliver {commandId, state: ON}<br/>over the hub's outbound mTLS link
+        hub-)light: Turn ON<br/>(Zigbee On/Off)
+        light-)hub: Report on/off = ON<br/>(Zigbee)
+        hub-)mqttBroker: MQTT PUBLISH homes/{homeId}/<br/>devices/{deviceId}/state<br/>{commandId, state: ON} (QoS 1)
+        mqttBroker-)deviceControl: Ack: state report {commandId,<br/>state: ON} (MQTT subscription)
+        deviceControl->>coreDb: Update status:<br/>ACKED (SQL)
+        deviceControl-)eventBus: Publish DeviceCommandAcknowledged<br/>{commandId, homeId, deviceId}<br/>(Kafka / RabbitMQ / NATS)
+        mqttBroker-)deviceState: State report {deviceId, state: ON,<br/>commandId} (MQTT subscription)
+        deviceState-)eventBus: Shadow updated, publish DeviceStateChanged<br/>{homeId, deviceId, state: ON, commandId}<br/>(Kafka / RabbitMQ / NATS)
+        eventBus-)realtime: DeviceStateChanged {homeId, deviceId,<br/>state: ON, commandId} (Kafka / RabbitMQ / NATS)
+        par Fan-out to every connected client of the home
+            realtime-)mobile: WSS push device.state<br/>{deviceId, state: ON, commandId}
+        and
+            realtime-)web: WSS push device.state<br/>{deviceId, state: ON, commandId}
+        end
+        Note over mobile,web: Both clients show<br/>the light as ON (confirmed)
+        opt Owner enabled notifications for this device
+            eventBus-)notification: DeviceStateChanged<br/>{deviceId, state: ON}<br/>(Kafka / RabbitMQ / NATS)
+            notification-)push: Send push Light switched ON (HTTPS to APNs / FCM)
+        end
+    else Hub offline, so no ack before the timeout: TIMED_OUT
+        Note over mqttBroker,light: Hub offline: the queued command expires in the broker<br/>at the ack timeout, so a later reconnect cannot<br/>switch the light ON. No state report arrives.
+        deviceControl->>deviceControl: Ack timer expires, no state report for commandId
+        deviceControl->>coreDb: Update status:<br/>TIMED_OUT (SQL)
+        deviceControl-)eventBus: Publish DeviceCommandFailed<br/>{commandId, homeId, deviceId, status: TIMED_OUT}<br/>(Kafka / RabbitMQ / NATS)
+        eventBus-)realtime: DeviceCommandFailed {commandId, homeId,<br/>deviceId, status: TIMED_OUT} (Kafka / RabbitMQ / NATS)
+        par Tell every connected client of the home
+            realtime-)mobile: WSS push command.failed<br/>{commandId, deviceId, status: TIMED_OUT}
+        and
+            realtime-)web: WSS push command.failed<br/>{commandId, deviceId, status: TIMED_OUT}
+        end
+        Note over mobile,realtime: Mobile App clears its pending state.<br/>Both apps show the light OFF<br/>with a device-unreachable error.
+    end
