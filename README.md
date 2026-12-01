@@ -29,7 +29,9 @@ Versions copied from real `--version` output on 2026-12-01 (UTC):
 | Mermaid CLI (`@mermaid-js/mermaid-cli`) | `node_modules/.bin/mmdc --version` | `12.2.0` |
 | Python | `python3 --version` | `Python 3.8.10` |
 
-- The renderer is a local devDependency, pinned to an exact version in `package.json` and locked in `package-lock.json`. It drives a headless Chromium through Puppeteer. Nothing is installed globally.
+- Node.js must be `v22.13.0` or newer: the pinned `@mermaid-js/mermaid-cli` 12.2.0 declares `node >=22.13.0`, and `package.json` declares the same `engines` floor. npm's default `engine-strict=false` makes an engine mismatch a warning only (`EBADENGINE`), so check `node --version` before `npm ci`.
+- The renderer is a local devDependency, pinned to an exact version in `package.json` and locked in `package-lock.json`. The npm packages go into `node_modules/` only; nothing is installed with `npm -g`.
+- The renderer drives a headless Chromium through Puppeteer. Puppeteer's install step (run by `npm ci`) downloads that browser once into the per-user cache `~/.cache/puppeteer`, outside the repository and separately from the npm packages. So the renderer also depends on that cache.
 - The gate, the render script and the checks are Python 3.8 standard library only. No Python packages are needed.
 
 ## Render and verify
@@ -61,4 +63,4 @@ A pass prints `PASS` for each check group and exits `0`.
 Authoring notes:
 
 - Every source carries a `%% Satisfies: <IDs>` line within its first 10 lines: on line 1, or straight after the YAML front matter when the view uses front matter (the flowcharts). Its element names and aliases come from the catalogue in [`data-model.md`](specs/001-smart-home-architecture/data-model.md) §1.
-- Mermaid reads YAML front matter only when `---` is the very first line. In the TASK-01 smoke test, a flowchart with a `%%` line placed before its front matter failed to render (`mmdc` exit 1, parse error on line 1), and the same flowchart with the `%%` line after the front matter rendered. The gate's G-1 check looks for the `%% Satisfies:` line in the first 10 lines, and its render check fails a source whose front matter is not on line 1.
+- Mermaid reads YAML front matter only when `---` is the very first line. In the TASK-01 smoke test, a flowchart with a `%%` line placed before its front matter failed to render (`mmdc` exit 1, parse error on line 1), and the same flowchart with the `%%` line after the front matter rendered. The gate's G-1 check looks for the `%% Satisfies:` line in the first 10 lines, its tests group fails a source whose line is anywhere but line 1 or straight after the front matter (`tests/test_consistency.py`), and its render check fails a source whose front matter is not on line 1.

@@ -4,6 +4,9 @@
   "private": true,
   "description": "Diagram-as-Code architecture package. This file only pins the Mermaid renderer; there is no application code.",
   "license": "UNLICENSED",
+  "engines": {
+    "node": ">=22.13.0"
+  },
   "devDependencies": {
     "@mermaid-js/mermaid-cli": "12.2.0"
   }
