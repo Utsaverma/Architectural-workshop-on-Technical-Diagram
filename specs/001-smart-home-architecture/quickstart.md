@@ -7,7 +7,7 @@ A validation guide for this feature. It covers what to run and what a pass looks
 | Need | Check | Expected |
 |---|---|---|
 | Python 3.8+ | `python3 --version` | `Python 3.8` or newer |
-| Node.js LTS | `node --version` | `v20` or newer (v22 on this machine) |
+| Node.js ≥ 22.13.0 (required by mermaid-cli 12.2.0) | `node --version` | `v22.13.0` or newer (v22.23.3 on this machine) |
 | Local renderer (after TASK-01) | `node_modules/.bin/mmdc --version` | the version pinned in `package.json` |
 
 First-time setup (TASK-01 does this once; it needs network access and the human's go-ahead):

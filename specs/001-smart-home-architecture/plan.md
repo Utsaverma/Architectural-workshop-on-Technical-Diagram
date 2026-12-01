@@ -14,7 +14,7 @@ Approach: **check-first**. The acceptance criteria of each view are encoded as P
 
 **Language/Version**: Mermaid diagram syntax (rendered by `@mermaid-js/mermaid-cli`, exact version pinned in TASK-01); Python 3.8+ (standard library only) for the gate and checks; Bash only for Spec Kit scripts
 
-**Primary Dependencies**: Node.js LTS (v22 present) + `@mermaid-js/mermaid-cli` (`mmdc`, local devDependency, uses a headless Chromium); no Python packages
+**Primary Dependencies**: Node.js ≥ 22.13.0 (the engines floor of the pinned mermaid-cli 12.2.0; v22.23.3 present) + `@mermaid-js/mermaid-cli` (`mmdc`, local devDependency, uses a headless Chromium); no Python packages
 
 **Storage**: Files in the Git repository only
 
