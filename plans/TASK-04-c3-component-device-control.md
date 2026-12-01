@@ -47,3 +47,35 @@ Changing `c2-container.mmd`. If C2 lacks something C3 needs, stop with `spec-gap
 ## Evidence
 
 <!-- Implementer fills this before sign-off. -->
+
+Implementer (lane agent), branch `task/TASK-04-c3-component-device-control`, recorded 2026-12-01T17:32:50Z.
+
+**Setup.** `npm ci` (lockfile install, allowed by the logged go-ahead `20261201T095702Z-human-npm-run-go-ahead`): 2026-12-01T17:09:07Z to 17:09:12Z, "added 192 packages ... found 0 vulnerabilities". Baseline `python3 scripts/verify.py` at 2026-12-01T17:09:15Z: GATE PASS (213 tests, 3 sources rendered).
+
+**T021, check-first (red).** Wrote `tests/test_c3_component.py` from contracts §3 (C3-a..C3-f, C3-d cross-checked against `c2-container.mmd`) plus the §0 rules for this view (G-1 placement, G-2..G-5). It also checks three source rules the plan states in step T022: every element is a data-model §1 entry whose Views column lists C3; `eventPublisher→eventBus` names `DeviceCommandAcknowledged` and `DeviceCommandFailed` and no relationship names `DeviceStateChanged` (data-model §4); the §5 MQTT topics appear on `dispatcher→mqttBroker` and `mqttBroker→responseConsumer`. "Expected" elements (`registryClient`, `timeoutHandler`, `cmdRepo`, `registry`) are checked for placement when present, not required. C3-g is review-only and not automated.
+
+- 2026-12-01T17:11:18Z `python3 -m unittest tests.test_c3_component`: Ran 19 tests, FAILED (failures=19), each "diagrams/c4/c3-component-device-control.mmd does not exist yet".
+- 2026-12-01T17:11:18Z `python3 scripts/verify.py`: exit 1. PASS structure, PASS diagrams, PASS scope, FAIL tests (Ran 232 tests, FAILED (failures=19)), PASS render, GATE FAIL.
+- Test committed alone as `6b90553`.
+
+**T022, source.** `diagrams/c4/c3-component-device-control.mmd`: `C4Component`, title "Component view: Device Control Service", one `Container_Boundary(deviceControl, "Device Control Service")` with all ten §1.3 components, and outside it the five C3 externals from §1.2 (`apiGateway`, `registry`, `coreDb`, `eventBus`, `mqttBroker`) with the same macro, name and technology as `c2-container.mmd`. 15 elements, 15 relationships, each with a technology. The numbered labels give the data-model §4 order: intake, 1 authorize (403, nothing stored), 2 validate (422, nothing stored), 3 record PENDING, 4 dispatch and SENT, 5 publish to `homes/{homeId}/devices/{deviceId}/commands`, 6 state report on `homes/{homeId}/devices/{deviceId}/state`, 7 ACKED or FAILED, 8 terminal state, 9 `DeviceCommandAcknowledged` or `DeviceCommandFailed`. C3-05 text, for the reviewer (C3-g): idempotency key and correlation ID on the intake label, `{commandId, correlation ID}` and "expiry = ack timeout" on step 5, `{commandId}` on steps 6 and 9, the idempotency key in the Command Repository description, "retry with same commandId, then TIMED_OUT" on the Timeout & Retry Handler link.
+
+- 2026-12-01T17:14:56Z `python3 -m unittest tests.test_c3_component`: 1 failure, `test_mqtt_topics_follow_conventions` (a `<br/>` split the state topic). Fixed in the source, not the test.
+
+**T023, render and inspect.** `python3 scripts/render.py diagrams/c4/c3-component-device-control.mmd` after every edit (last run: "1 rendered, 0 failed"). Inspected each render as a PNG. Layout notes for the next editor:
+
+- 6 shapes per row needs `c4ShapeMargin` 45 with `width` 190; 48, 50, 55 and 60 were tried and wrap to 5 per row in the pinned render (boundary width 1430 at 48), so the row layout below no longer holds.
+- Row 1 holds the six components that talk to an external container, so every external link is short. The pinned renderer draws only the first `Rel` straight and the rest as curves, so the one long link (`cmdApi→tracker`, step 3) is declared first. No line crosses a box.
+- `UpdateRelStyle` offsets place every label clear of boxes, lines and the boundary. A label has at most two lines, because a third line overlaps the technology line in this renderer.
+
+**T024, preview.** `docs/views/c4/c3-component-device-control.md`: H1, 6-bullet `## Narrative` (command path, state machine, C2 name match), image link to the render, and the source in one `mermaid` block, copied byte for byte.
+
+**Gate (green).** 2026-12-01T17:31:54Z and again on the final files at 2026-12-01T17:32:34Z: `python3 -m unittest tests.test_c3_component` Ran 19 tests, OK; `python3 scripts/verify.py` exit 0, PASS structure, diagrams, scope, tests (Ran 232 tests, OK), render (4 sources rendered), GATE PASS. Source, render and preview committed together as `9d4d2ff`.
+
+**Done when.** Gate exits 0. Every element outside the boundary matches C2 by name (`test_c3d_every_outside_element_matches_c2_by_name`). The command path reads from the numbered labels. `c2-container.mmd` is unchanged.
+
+**Notes for review (no spec change made).**
+
+1. C2 also shows `automation → deviceControl` ("Issues rule commands"). The C3 view leaves the Automation & Scheduling Engine out, because data-model §1.2 lists it for C2 and DEP only and C3-03 covers the containers the components use. If the human wants that caller drawn in C3, the catalogue Views column changes first (a `SPEC:` change).
+2. Retries: data-model §4 has "timeout/retries exhausted → TIMED_OUT", so C3 shows retry with the same `commandId` before TIMED_OUT. The sequence diagram shows only the timeout branch, so the two views agree.
+3. The controller loads the device (its home and capabilities) through the Device Registry Client before steps 1 and 2. That link is unnumbered, because data-model §4 orders only authorize, validate and record.
