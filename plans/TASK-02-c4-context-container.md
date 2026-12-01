@@ -47,7 +47,7 @@ Components, sequence, deployment, `README.md`, `docs/architecture.md`, catalogue
 
 <!-- Implementer fills this before sign-off: files changed; red result (command + summary + UTC time); green gate result; layout notes; open items. -->
 
-Status: all steps done (T010–T016). The gate passes. Waiting for review and the human's sign-off.
+Status: all steps done (T010–T016). Review findings FND-02-01..06 fixed (see "Review fix round" below). The gate passes. Waiting for the human's sign-off.
 
 Human decision on the C2 layout stop (`TASK-02:blocker:1`): "Widen the render window" (chat, AskUserQuestion, answered 2026-12-01T12:05:07Z, log `20261201T120507Z-human-TASK-02-blocker-1`). Done on `main` in `1270f67` (`scripts/puppeteer-config.json`, research R-02, quickstart). The lane was rebased onto `1270f67` before the C2 work; contracts and tests stayed as they were.
 
@@ -77,8 +77,25 @@ Layout notes:
 - Checks on the committed render (scratch script that reads the SVG shapes, curves and label positions): no relationship line runs through a shape, no label overlaps a shape, another label, the boundary title or a boundary edge, and no line runs through a label (label boxes estimated from character counts, with 3 px clearance). 8 line crossings remain: 3 between the two people, the two apps and the Identity Provider (the least possible with all three above the two apps), and 5 are crossings in open space (both "Uses" lines of the Household Member with the push line, Calls API with State changes, and two X shapes between the API Gateway, the services and the Core DB). The PNG at 2400 px was also checked by eye.
 - Mermaid 12.3 draws a relationship label with its left edge at the line's midpoint, so most `UpdateRelStyle` offsets move the label back to the centre or to the free side of a slanted line.
 
+Review fix round (FND-02-01..06, triage decision "fix" for all six):
+
+- Commits: `c6fca11` (regression tests), `db301f6` (C1 source, render, preview), `f391829` (C2 source, render, preview) and this Evidence update. Diff from `57f4b09` to `f391829`: 8 files, 258 insertions, 24 deletions.
+- Baseline gate at 2026-12-01T16:03:58Z: GATE PASS (166 tests).
+- Red: 2026-12-01T16:12:04Z `python3 -m unittest tests.test_c1_context tests.test_c2_container` exit 1, 57 tests, failures=7, one per new check: FND-02-01 (no mqttBroker -> deviceControl arrow over MQTT/TLS), FND-02-02 ("behind" in the C1 platform description), FND-02-03 (C1 names token validation, no apiGateway <-> idp), FND-02-04 (hub -> devices label 92 px from its arrow), FND-02-05 (no reference-render sentence in either preview, 2 failures), FND-02-06 (Core DB names none of its four writers). `python3 scripts/verify.py` at 2026-12-01T16:12:21Z: exit 1, PASS structure, diagrams, scope, render; FAIL tests (173 tests, failures=7).
+- FND-02-01: `BiRel(deviceControl, mqttBroker, "Publishes commands,<br/>receives acks", "MQTT/TLS")` and new `Rel(deviceControl, registry, "Looks up devices", "HTTPS (internal)")`. The FC-01 bullet names both.
+- FND-02-02: the C1 platform description is "Mobile and web apps and their cloud backend: ..."; the C1 Purpose bullet says the same.
+- FND-02-03: of the two fixes the finding offers, "validates tokens" was dropped from the C1 label (now "Signs users in"). An apiGateway -> idp arrow would run through the Realtime Gateway, because the Identity Provider sits above it in the current grid.
+- FND-02-04: the hub -> devices technology is "Zigbee / Z-Wave /<br/>Thread / Wi-Fi", so the label (107 px wide) fits in the 136 px gap between the two boxes and sits directly above the arrow (5.5 px away). All four protocols stay in the label.
+- FND-02-05: one sentence under `## Source` on both previews: the image is the reference render (pinned `mmdc`, `scripts/puppeteer-config.json`); a live Mermaid preview may lay labels out differently.
+- FND-02-06: the Core DB description is "One schema per owning service: User & Home Service, Device Registry Service, Automation & Scheduling Engine, Device Control Service."; the key-decisions bullet says so too.
+- Render: `python3 scripts/render.py diagrams/c4/c1-context.mmd diagrams/c4/c2-container.mmd` at 2026-12-01T16:18:40Z: "2 rendered, 0 failed". The stamps match `shasum -a 256` of the sources (C1 `7c53cb20…`, C2 `958279e6…`).
+- Green: `python3 -m unittest tests.test_c1_context tests.test_c2_container` at 2026-12-01T16:19:02Z: 57 tests OK. `python3 scripts/verify.py` at 2026-12-01T16:19:36Z: exit 0, PASS structure, diagrams, scope, tests (173 tests OK), render (2 sources rendered), GATE PASS. Again at 2026-12-01T16:20:38Z after this Evidence update: exit 0, GATE PASS.
+- Layout (C2): the longer Core DB description makes that box taller, so the canvas is now 2001 x 2202 px and the Home network zone sits 50 px lower. Offsets were retuned for hub -> devices, userHome -> coreDb, automation -> coreDb and the new deviceControl -> registry; its label sits below its curve, above the Core DB. A scratch headless-Chrome script measured the real text boxes (4 px clearance): no label overlaps a shape, another label, a boundary edge or title, and no line runs through a label or a shape. There are now 10 line crossings, up from 8: the registry look-up crosses apiGateway -> userHome and automation -> coreDb. Rasters at 0.6x, 1x and 3x were also checked by eye.
+- Layout (C1): only the Identity Provider label changed, and it is now 8 px from its arrow (it was 1.6 px). There are no crossings. The scratch check flags the box around the three-line member -> smartHome label: the curve clips an empty corner of that box but no text line (the nearest is 15.6 px away). That was already so before this round.
+- Mermaid draws a `[technology]` line 17 px below the label's anchor, so after a two-line label or before a two-line technology the lines are 11 px apart instead of 12. Both cases (deviceControl <-> mqttBroker, hub -> devices) were checked at 3x: tight, but no glyphs touch.
+
 Open items:
 
 - The optional Email/SMS Gateway (`msgGateway`, C1-04 and R-11 COULD) is left out of C1 and C2; the C2 narrative says so.
-- GitHub's live Mermaid preview of the source block may place labels differently from the pinned `mmdc` render; the committed SVG is the reference.
-- Reviewer and human sign-off. TODO: human.
+- GitHub's live Mermaid preview of the source block may place labels differently from the pinned `mmdc` render. Both previews now say so under `## Source`, and the committed SVG is the reference.
+- Human sign-off. TODO: human.
