@@ -60,5 +60,5 @@ A pass prints `PASS` for each check group and exits `0`.
 
 Authoring notes:
 
-- Every source carries a `%% Satisfies: <IDs>` line within its first 10 lines, and its element names and aliases come from the catalogue in [`data-model.md`](specs/001-smart-home-architecture/data-model.md) §1.
-- Mermaid reads YAML front matter only when `---` is the very first line. In the TASK-01 smoke test, a flowchart with a `%%` line placed before its front matter failed to render (`mmdc` exit 1, parse error on line 1), and the same flowchart with the `%%` line after the front matter rendered. The gate's G-1 check accepts the `%% Satisfies:` line anywhere in the first 10 lines.
+- Every source carries a `%% Satisfies: <IDs>` line within its first 10 lines: on line 1, or straight after the YAML front matter when the view uses front matter (the flowcharts). Its element names and aliases come from the catalogue in [`data-model.md`](specs/001-smart-home-architecture/data-model.md) §1.
+- Mermaid reads YAML front matter only when `---` is the very first line. In the TASK-01 smoke test, a flowchart with a `%%` line placed before its front matter failed to render (`mmdc` exit 1, parse error on line 1), and the same flowchart with the `%%` line after the front matter rendered. The gate's G-1 check looks for the `%% Satisfies:` line in the first 10 lines, and its render check fails a source whose front matter is not on line 1.
