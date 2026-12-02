@@ -1,6 +1,6 @@
 # Smart Home Platform: architecture overview
 
-This page walks through the five core views of the Smart Home Platform in C4 order: System Context (C1), Containers (C2), Components of the Device Control Service (C3), the "switch ON a smart light" sequence, and the deployment. Each section gives a short narrative, the reference render, and links to the view's preview page and Mermaid source. The preview pages hold the full narrative and the checked Mermaid copy of each source (§9 D-04), so this page has no Mermaid blocks of its own.
+This page walks through the five core views of the Smart Home Platform in C4 order: System Context (C1), Containers (C2), Components of the Device Control Service (C3), the "switch ON a smart light" sequence, and the deployment. Each section gives a short narrative, the reference render, and links to the view's preview page and Mermaid source. The page column scales the larger renders down, so each section also links its full-size SVG, where the labels read at 100 percent. The preview pages hold the full narrative and the checked Mermaid copy of each source (§9 D-04), so this page has no Mermaid blocks of its own.
 
 Requirements come from [`assignment.md`](../assignment.md). Element names come from the catalogue in [`data-model.md`](../specs/001-smart-home-architecture/data-model.md) §1, so the same element has the same name in every view. The renders were made by the pinned `mmdc` (see the [README](../README.md)); a live Mermaid preview may lay labels out differently.
 
@@ -21,7 +21,7 @@ Requirements come from [`assignment.md`](../assignment.md). Element names come f
 
 ![C1 System Context diagram of the Smart Home Platform](../rendered/c4/c1-context.svg)
 
-Preview: [docs/views/c4/c1-context.md](views/c4/c1-context.md). Source: [diagrams/c4/c1-context.mmd](../diagrams/c4/c1-context.mmd).
+Preview: [docs/views/c4/c1-context.md](views/c4/c1-context.md). Source: [diagrams/c4/c1-context.mmd](../diagrams/c4/c1-context.mmd). Full size: [open the full-size SVG](../rendered/c4/c1-context.svg) to read its labels.
 
 ## 2. C2 Container
 
@@ -33,7 +33,7 @@ Preview: [docs/views/c4/c1-context.md](views/c4/c1-context.md). Source: [diagram
 
 ![C2 Container diagram of the Smart Home Platform](../rendered/c4/c2-container.svg)
 
-Preview: [docs/views/c4/c2-container.md](views/c4/c2-container.md). Source: [diagrams/c4/c2-container.mmd](../diagrams/c4/c2-container.mmd).
+Preview: [docs/views/c4/c2-container.md](views/c4/c2-container.md). Source: [diagrams/c4/c2-container.mmd](../diagrams/c4/c2-container.mmd). Full size: [open the full-size SVG](../rendered/c4/c2-container.svg) to read its labels.
 
 ## 3. C3 Component: Device Control Service
 
@@ -44,7 +44,7 @@ Preview: [docs/views/c4/c2-container.md](views/c4/c2-container.md). Source: [dia
 
 ![C3 Component diagram of the Device Control Service](../rendered/c4/c3-component-device-control.svg)
 
-Preview: [docs/views/c4/c3-component-device-control.md](views/c4/c3-component-device-control.md). Source: [diagrams/c4/c3-component-device-control.mmd](../diagrams/c4/c3-component-device-control.mmd).
+Preview: [docs/views/c4/c3-component-device-control.md](views/c4/c3-component-device-control.md). Source: [diagrams/c4/c3-component-device-control.mmd](../diagrams/c4/c3-component-device-control.mmd). Full size: [open the full-size SVG](../rendered/c4/c3-component-device-control.svg) to read its labels.
 
 ## 4. Sequence: switch ON a smart light
 
@@ -55,7 +55,7 @@ Preview: [docs/views/c4/c3-component-device-control.md](views/c4/c3-component-de
 
 ![Sequence diagram: switch ON a smart light](../rendered/sequence/seq-switch-on-light.svg)
 
-Preview: [docs/views/sequence/seq-switch-on-light.md](views/sequence/seq-switch-on-light.md). Source: [diagrams/sequence/seq-switch-on-light.mmd](../diagrams/sequence/seq-switch-on-light.mmd).
+Preview: [docs/views/sequence/seq-switch-on-light.md](views/sequence/seq-switch-on-light.md). Source: [diagrams/sequence/seq-switch-on-light.mmd](../diagrams/sequence/seq-switch-on-light.mmd). Full size: [open the full-size SVG](../rendered/sequence/seq-switch-on-light.svg) to read its labels.
 
 ## 5. Deployment
 
@@ -66,7 +66,7 @@ Preview: [docs/views/sequence/seq-switch-on-light.md](views/sequence/seq-switch-
 
 ![Deployment diagram: trust zones, placement and connection security](../rendered/deployment/deployment.svg)
 
-Preview: [docs/views/deployment/deployment.md](views/deployment/deployment.md). Source: [diagrams/deployment/deployment.mmd](../diagrams/deployment/deployment.mmd). The render is wide: [open the full-size SVG](../rendered/deployment/deployment.svg) to read its labels.
+Preview: [docs/views/deployment/deployment.md](views/deployment/deployment.md). Source: [diagrams/deployment/deployment.mmd](../diagrams/deployment/deployment.mmd). Full size: [open the full-size SVG](../rendered/deployment/deployment.svg) to read its labels.
 
 ## Capability coverage
 
