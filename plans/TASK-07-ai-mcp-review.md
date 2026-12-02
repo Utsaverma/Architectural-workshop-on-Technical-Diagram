@@ -26,7 +26,7 @@ An AI assistant connected through MCP to a diagram tool validates or renders at 
 
 ## Write scope
 
-`.mcp.json` (no secrets), `docs/ai-mcp-notes.md` (sections "MCP setup/configuration", "Review findings", "Limitations encountered"), `docs/evidence/*`, and the accepted fixes to `diagrams/**/*.mmd` with their `rendered/**` and `docs/views/**`. `docs/architecture.md` and `README.md` only to keep their statements true after an accepted fix. Also this plan's Evidence section. A catalogue, contract or test change is never made in this lane: it is a `SPEC:` commit on `main` (step 4), and the lane rebases onto it.
+`.mcp.json` (no secrets), `docs/ai-mcp-notes.md` (sections "MCP setup/configuration", "Review findings", "Limitations encountered"), `docs/evidence/*`, and the accepted fixes to `diagrams/**/*.mmd` with their `rendered/**` and `docs/views/**`. `docs/architecture.md` and `README.md` only to keep their statements true after an accepted fix. Also this plan's Evidence section. New test files of this task under `tests/`: `tests/test_ai_mcp.py` and `tests/test_labels_probe.py` (added by the test-writer in this lane) and `tests/test_ai_review_fixes.py` (step 5a). A catalogue or contract change, or a change to a test file that exists on `main`, is never made in this lane: it is a `SPEC:` commit on `main` (step 4), and the lane rebases onto it.
 
 ## Steps
 
@@ -36,6 +36,12 @@ An AI assistant connected through MCP to a diagram tool validates or renders at 
 3. T035: AI review prompt over the five views. Record findings `AIR-01..` (category, severity per data-model §5, rationale) with Decision = `TODO: human`.
 4. **Pause for the human**: a decision per finding (accept, reject, defer) with a reason. For an accepted finding that needs a catalogue, contract or test change, the human (or the orchestrator, with the human's review) makes the `SPEC:` commit on `main` between runs, and the lane rebases onto it before T036.
 5. T036: apply the accepted findings test-first (the contract change first if needed), re-render, update the previews, gate green.
+5a. Review of T036, triage 3 (human, log `20261202T090310Z-human-TASK-07-triage-3`):
+   - Fix FND-07-01, 03, 05, 06, 07, 09, 10 and SEC-07-03 as the review suggests. For FND-07-01: the sentence calling the scratch checks acceptable came from the driving session's relaunch note for pause `TASK-07:blocker:2`, not from the human; say so. For FND-07-03: quote the logged option `'AI's recommendation (Recommended)'`, not a paraphrase.
+   - FND-07-02: put the 26 T036 checks into `tests/test_ai_review_fixes.py` (using `tests/helpers.py`). Record red against the last lane commit before the T036 fixes (a scratch `git archive` of it) and green on the lane head.
+   - FND-07-04: the human accepted the drawn AIR-14 retry and the C2 re-layout. Record that in the decision lines of AIR-14, AIR-04 and AIR-12.
+   - FND-07-08 and SEC-07-02: keep `.mcp.json`. In "MCP setup/configuration", say that the server is project-scoped, that the host asks each user to approve it, and that the network go-ahead covered TASK-07 only, so a later start needs its own go-ahead.
+   - SEC-07-01: the human accepts the remaining supply-chain risk (only the top-level package is pinned, its 237-package tree floats, and Puppeteer may download Chrome). Record the acceptance with the log id under "Limitations encountered".
 
 ## Done when
 
