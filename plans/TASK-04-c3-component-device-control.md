@@ -92,6 +92,6 @@ A scratch probe (not committed) on a Chromium render found no label over a box, 
 **Open items.**
 
 1. Rebase: `main` is now `d1d0f86` (TASK-05 merged, and `04747ec` SPEC). `git diff --stat 1eca6c3 main` touches nothing in this write scope. Rebase, then run the gate again before the merge.
-2. FND-04-05 (retry policy not quantified, and not in the sequence's TIMED_OUT branch): not changed on this branch, and its triage decision is not recorded here. TODO: human.
+2. FND-04-05 (retry policy not quantified, and not in the sequence's TIMED_OUT branch): not changed on this branch. Triage (filled on main from the log): deferred. The human chose 'Apply recommended (Recommended)', which set FND-04-01 = fix by a narrative note only, FND-04-02, -03, -04, -06 = fix, FND-04-07 = fix by the forwarded-JWT description, and FND-04-05 = defer (chat question, 2026-12-01T17:52:45Z, log `20261201T175245Z-human-TASK-04-triage-1`). The fix blocker on FND-04-07 and FND-04-01 was answered from that same answer (log `20261201T182501Z-orchestrator-TASK-04-fix-blocker-2`).
 3. C3-g is review-only: the commandId and idempotency, correlation ID and retry/timeout text in the labels is checked by hand at sign-off.
-4. Sign-off (explain-back and merge): TODO: human.
+4. Sign-off (explain-back and merge) (filled on main from the log): 'Merge (Recommended)' (chat question, answered before 2026-12-02T01:33:12Z, the time it was recorded; log `20261202T013312Z-human-TASK-04-signoff-3`). The human accepted the FND-04-05 deferral, the forwarded-JWT wording for the Authorization Checker, and tests that check label wording and read the C2 and sequence sources.
