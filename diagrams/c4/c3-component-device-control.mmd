@@ -10,20 +10,20 @@ C4Component
 
   Container(registry, "Device Registry Service", "REST service (inventory, provisioning, capabilities)", "Which devices each home has and what they can do.")
   Container(apiGateway, "API Gateway", "Managed API gateway / Kong / Envoy", "Validates the JWT and routes command calls.")
-  ContainerDb(coreDb, "Core DB", "PostgreSQL", "Device Control Service schema: commands, status, ack deadlines.")
+  ContainerDb(coreDb, "Core DB", "PostgreSQL", "Device Control Service schema: commands, status, dispatch and ack deadlines.")
   ContainerQueue(eventBus, "Event Bus", "Kafka / RabbitMQ / NATS", "Internal domain events for other services.")
   ContainerQueue(mqttBroker, "IoT MQTT Broker", "Managed MQTT (e.g. AWS IoT Core / EMQX / HiveMQ)", "Device-facing publish/subscribe; hubs connect outbound; each hub certificate may use only its own homes/{homeId}/ topics.")
 
   Container_Boundary(deviceControl, "Device Control Service") {
     Component(registryClient, "Device Registry Client", "HTTP client", "Reads a device's home and capabilities.")
     Component(cmdApi, "Command API Controller", "REST controller", "Takes a command request, runs the checks, answers 202 {commandId, PENDING}.")
-    Component(cmdRepo, "Command Repository", "SQL repository", "Stores each command, its status, idempotency key and ack deadline.")
+    Component(cmdRepo, "Command Repository", "SQL repository", "Stores each command, its status, idempotency key, dispatch and ack deadlines.")
     Component(eventPublisher, "Domain Event Publisher", "Event bus producer", "Publishes one command outcome event per finished command.")
     Component(dispatcher, "Command Dispatcher", "MQTT publisher (QoS 1)", "Sends a command to the hub on its command topic.")
     Component(responseConsumer, "Device Response Consumer", "MQTT subscriber (ack/state)", "Reads hub state reports and matches them to commands by commandId.")
     Component(authz, "Authorization Checker", "Policy check (user ↔ home ↔ device)", "Checks the user may control this device in this home, using the userId and homeId the API Gateway forwards from the validated JWT.")
     Component(cmdValidator, "Command Validator", "Capability + schema validation", "Checks the device supports the command and the payload is valid.")
-    Component(timeoutHandler, "Timeout & Retry Handler", "Scheduler", "Finds overdue PENDING and SENT commands; re-dispatches each with the same commandId, then times out.")
+    Component(timeoutHandler, "Timeout & Retry Handler", "Scheduler", "Re-dispatches PENDING commands past their dispatch deadline and SENT ones past their ack deadline (same commandId), then times them out.")
     Component(tracker, "Command Tracker", "State machine", "Owns each command's state: PENDING, SENT, ACKED, FAILED, TIMED_OUT.")
   }
 
