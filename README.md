@@ -2,7 +2,38 @@
 
 A Diagram-as-Code architecture package for a Smart Home Automation System, built for the workshop described in [`assignment.md`](assignment.md). It holds Mermaid sources, their rendered SVGs and one preview page per view. It contains no application code.
 
-> This README is the TASK-01 skeleton. The view index and the walkthrough link to `docs/architecture.md` are added once the core views exist (TASK-06), and the bonus material after TASK-09.
+Start with the **[architecture overview](docs/architecture.md)**: it walks through all five views in C1 → C2 → C3 → Sequence → Deployment order, with a narrative for each, the FC-01..FC-05 coverage matrix and the key decisions D-01..D-09.
+
+## View index
+
+Each view has a Mermaid source, an SVG render stamped with the source's hash, and a preview page with a short narrative, the render and an exact copy of the source in a ` ```mermaid ` block.
+
+| # | View | Source | Render | Preview | Satisfies |
+|---|---|---|---|---|---|
+| 1 | C1 System Context | [`c1-context.mmd`](diagrams/c4/c1-context.mmd) | [`c1-context.svg`](rendered/c4/c1-context.svg) | [`c1-context.md`](docs/views/c4/c1-context.md) | C1-01..C1-06 |
+| 2 | C2 Container | [`c2-container.mmd`](diagrams/c4/c2-container.mmd) | [`c2-container.svg`](rendered/c4/c2-container.svg) | [`c2-container.md`](docs/views/c4/c2-container.md) | C2-01..C2-09 |
+| 3 | C3 Component: Device Control Service | [`c3-component-device-control.mmd`](diagrams/c4/c3-component-device-control.mmd) | [`c3-component-device-control.svg`](rendered/c4/c3-component-device-control.svg) | [`c3-component-device-control.md`](docs/views/c4/c3-component-device-control.md) | C3-01..C3-05 |
+| 4 | Sequence: switch ON a smart light | [`seq-switch-on-light.mmd`](diagrams/sequence/seq-switch-on-light.mmd) | [`seq-switch-on-light.svg`](rendered/sequence/seq-switch-on-light.svg) | [`seq-switch-on-light.md`](docs/views/sequence/seq-switch-on-light.md) | SEQ-01..SEQ-08 |
+| 5 | Deployment | [`deployment.mmd`](diagrams/deployment/deployment.mmd) | [`deployment.svg`](rendered/deployment/deployment.svg) | [`deployment.md`](docs/views/deployment/deployment.md) | DEP-01..DEP-08 |
+
+Every source also satisfies GEN-01..GEN-07 and GEN-09, and the C1 and C2 sources list the FC capabilities they show; the `%% Satisfies:` line of each source has its full list.
+
+The bonus material (the v2 views and the AI & MCP notes) is not part of the core package yet. Its links are added here when it exists.
+
+## Specification
+
+| Document | Role |
+|---|---|
+| [`assignment.md`](assignment.md) | the requirements baseline: requirement IDs, scope, catalogue, defaults, Definition of Done |
+| [`.specify/memory/constitution.md`](.specify/memory/constitution.md) | the non-negotiable principles (Diagram-as-Code, traceability, check-first, one vocabulary) |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | the spec-driven workflow: branches, commits, task plans, gate, AI interaction log |
+| [`spec.md`](specs/001-smart-home-architecture/spec.md) | the feature specification |
+| [`plan.md`](specs/001-smart-home-architecture/plan.md) | the implementation plan |
+| [`research.md`](specs/001-smart-home-architecture/research.md) | the research decisions (R-nn) behind the tooling and notation |
+| [`data-model.md`](specs/001-smart-home-architecture/data-model.md) | the element catalogue (canonical names and aliases) and the list of views |
+| [`contracts/diagram-contracts.md`](specs/001-smart-home-architecture/contracts/diagram-contracts.md) | what each view must contain, as the checks in `tests/` encode it |
+| [`quickstart.md`](specs/001-smart-home-architecture/quickstart.md) | how to render, verify and check completeness |
+| [`tasks.md`](specs/001-smart-home-architecture/tasks.md) | the task list, cut into the bounded plans in `plans/` |
 
 ## Repository layout
 
@@ -10,6 +41,7 @@ A Diagram-as-Code architecture package for a Smart Home Automation System, built
 |---|---|
 | `diagrams/` | Mermaid sources (`.mmd`), the only place a diagram is authored |
 | `rendered/` | SVG renders that mirror the `diagrams/` paths, each stamped with its source hash |
+| `docs/architecture.md` | the overview: every view in C1 → C2 → C3 → Sequence → Deployment order, plus the key decisions |
 | `docs/views/` | one preview page per source (narrative, image, Mermaid block), mirroring `diagrams/` |
 | `docs/evidence/` | bonus evidence (TASK-07) |
 | `scripts/` | `verify.py` (the gate) and `render.py` (render and stamp) |
@@ -59,6 +91,12 @@ python3 -m unittest tests.test_consistency      # one check module on its own
 ```
 
 A pass prints `PASS` for each check group and exits `0`.
+
+Check that the core package is complete ([quickstart](specs/001-smart-home-architecture/quickstart.md) Scenario 4). This also requires the five core views, this README and the overview, and `tests/test_coverage.py` then fails on a missing view instead of skipping it:
+
+```bash
+python3 scripts/verify.py --complete
+```
 
 Authoring notes:
 
