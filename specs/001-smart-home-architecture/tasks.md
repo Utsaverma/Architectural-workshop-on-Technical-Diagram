@@ -150,10 +150,10 @@ description: "Task list for the Smart Home Automation Architecture Package"
 
 **Independent Test**: `docs/ai-mcp-notes.md` has the MCP setup, evidence of a real tool call in `docs/evidence/`, and a findings table with a human decision per row
 
-- [ ] T033 [US5] With the human, choose and configure a diagram MCP server (research R-09) in `.mcp.json` with no secrets; document it in `docs/ai-mcp-notes.md` → "MCP setup/configuration"
+- [ ] T033 [US5] Configure the human's chosen diagram MCP server (research R-09: a local community Mermaid MCP server at a pinned version) in `.mcp.json` with no secrets; document it in `docs/ai-mcp-notes.md` → "MCP setup/configuration"; then pause until the human has enabled it
 - [ ] T034 [US5] Use the AI assistant through the MCP server to validate or render at least one core diagram; save evidence (a transcript excerpt or screenshot) under `docs/evidence/` and return the log line for `logs/ai-interactions.jsonl`
-- [ ] T035 [US5] Run an AI review of the five core views for missing components, bottlenecks and single points of failure; record findings `AIR-01..` in `docs/ai-mcp-notes.md` → "Review findings" (category, severity, decision `TODO: human`)
-- [ ] T036 [US5] After the human decides each finding, apply the accepted changes to the affected `diagrams/**/*.mmd` (contract changes go through a `SPEC:` commit first), re-render, update the previews, and keep the gate green
+- [ ] T035 [US5] Run an AI review of the five core views for missing components, bottlenecks and single points of failure; record findings `AIR-01..` in `docs/ai-mcp-notes.md` → "Review findings" (category, severity per data-model §5, decision `TODO: human`)
+- [ ] T036 [US5] After the human decides each finding, apply the accepted changes to the affected `diagrams/**/*.mmd` (catalogue, contract or test changes go through a `SPEC:` commit on `main` first, then the lane rebases), re-render, update the previews (and `docs/architecture.md` / `README.md` if a statement there changes), and keep the gate green
 
 ---
 

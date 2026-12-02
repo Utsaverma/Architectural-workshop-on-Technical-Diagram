@@ -139,3 +139,5 @@ request --authorize, validate--> PENDING --dispatch--> SENT --ack(state)--> ACKE
 - MQTT topics: `homes/{homeId}/devices/{deviceId}/commands` (cloud → hub) and `homes/{homeId}/devices/{deviceId}/state` (hub → cloud).
 - Domain events: `DeviceCommandRequested`, `DeviceCommandAcknowledged`, `DeviceCommandFailed`, `DeviceStateChanged`.
 - Review finding IDs (bonus): `AIR-nn` in `docs/ai-mcp-notes.md`. Pipeline review findings: `FND-nn-mm`.
+- Review finding severity (AI-02): **High**: likely outage, data loss or security exposure, or a MUST requirement unmet. **Medium**: degrades reliability, scale or clarity of a key flow, or a SHOULD unmet. **Low**: minor, local or cosmetic.
+- Review finding decision (AI-02): accepted, rejected or deferred, each with a reason. A deferred row's resulting change is `none (deferred)`.

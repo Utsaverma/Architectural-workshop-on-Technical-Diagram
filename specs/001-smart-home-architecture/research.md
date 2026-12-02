@@ -57,6 +57,7 @@ Phase 0 output. The Technical Context in [plan.md](plan.md) has no open NEEDS CL
 - **Decision**: Try the **Mermaid Chart MCP** first (named in the brief). If it is unavailable or needs an account the human cannot use, try a community Mermaid render or validate MCP server. Get setup steps from the provider's current documentation at TASK-07 time. Register the server in a project `.mcp.json` with no secrets (tokens through environment variables).
 - **Rationale**: It matches the brief. Project-scoped config is reviewable.
 - **Alternatives considered**: no MCP, AI assistant only (allowed for AI-01, but AI-04 is then reported as a limitation, never faked).
+- **Human choice (2026-12-02, log `20261202T045949Z-human-mcp-go-ahead`)**: a local community Mermaid MCP server run via `npx` at a pinned version, so diagram sources stay on this machine. The hosted Mermaid Chart connector was offered and not chosen.
 
 ## R-10 Evolution topic
 
