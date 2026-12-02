@@ -17,12 +17,17 @@ directed_pairs, a sequence message, a flowchart edge); 'a<->b' may run either wa
 means the zone's subgraph id is among x's ancestors (nesting allowed). The '(review)' cells
 (C1 FC-02 and FC-04 label wording, the sequence FC-05 'opt' block) are left to the reviewer.
 
+RelationshipLabelTests (T032, assignment.md section 12 Quality) re-check contracts section 0
+G-2 and G-3 on the five core views: a title, a label on every relationship, and a technology
+on every C2 and C3 Rel (GEN-04, C2-07). label_report() prints the counts the walk records.
+
 OverviewIndexTests (T030, T031) check the two core documents the same way: docs/architecture.md
-embeds every core render in C1 -> C2 -> C3 -> SEQ -> DEP order, links every preview, carries no
-Mermaid copies and has a "Key decisions" section citing D-01..D-09 (DEL-05, assignment.md
-section 9 D-04); README.md links every core source, render and preview, the overview,
-assignment.md and the spec artifacts (GEN-08, DEL-04). A missing document is skipped unless
-VERIFY_COMPLETE=1, as in COV-b. The AI & MCP notes link waits for TASK-09 (T044).
+embeds every core render in C1 -> C2 -> C3 -> SEQ -> DEP order, links each render's full-size
+SVG and every preview, carries no Mermaid copies and has a "Key decisions" section citing
+D-01..D-09 (DEL-05, assignment.md section 9 D-04); README.md links every core source, render and
+preview, the overview, assignment.md and the spec artifacts (GEN-08, DEL-04). A missing
+document is skipped unless VERIFY_COMPLETE=1, as in COV-b. The AI & MCP notes link waits for
+TASK-09 (T044).
 
 Run: python3 -m unittest tests.test_coverage
      VERIFY_COMPLETE=1 python3 -m unittest tests.test_coverage
@@ -278,6 +283,101 @@ for _cap, _cells in MATRIX.items():
                 _cell_test(_cap, _view))
 
 
+# --------------------------------------------------------------------------- labels (G-2, G-3)
+# assignment.md section 12 Quality, "Relationships are labelled, with protocols from C2 down"
+# (GEN-04, C2-07), re-checked across the five core views with contracts section 0 G-2 and G-3
+# (FND-06-03: the section 12 walk cites this class and label_report() as its command).
+TECHNOLOGY_VIEWS = (C2, C3)  # G-3: from C2 down, every C4 Rel has a technology argument
+
+
+def relationships(d):
+    """[(line, what, label, technology)] for every relationship G-3 covers in a parsed view:
+    C4 Rel macros, sequence messages, and flowchart edges between two nodes (an edge that
+    ends on a subgraph is not between two nodes). technology is None outside C4."""
+    t = d.type or ""
+    if t.startswith("C4"):
+        return [(r.line, "%s(%s, %s)" % (r.macro, r.source, r.target), r.label, r.technology)
+                for r in d.rels]
+    if t == "sequenceDiagram":
+        return [(m.line, "%s%s%s" % (m.source, m.arrow, m.target), m.text, None) for m in d.messages]
+    if t in FLOWCHART:
+        return [(e.line, "%s %s %s" % (e.source, e.arrow, e.target), e.label, None) for e in d.edges
+                if e.source not in d.subgraphs and e.target not in d.subgraphs]
+    return []
+
+
+def label_problems(view):
+    """G-2 and G-3 failure lines for one view: a missing title, an unlabelled relationship, or
+    (C2, C3) a C4 Rel without technology. A view with no relationship at all also fails, so a
+    source the parser cannot read never passes by having nothing to check."""
+    d = load(view)
+    source, dtype = VIEWS[view]
+    if d.type != dtype:
+        return ["%s (%s): the diagram type is %r, not %r; owning task %s"
+                % (view, source, d.type, dtype, OWNER[view])]
+    out = []
+    if not (d.title or "").strip():
+        out.append("%s (%s): the view has no title (G-2, GEN-04); owning task %s"
+                   % (view, source, OWNER[view]))
+    rels = relationships(d)
+    if not rels:
+        out.append("%s (%s): no relationship was parsed (G-3); owning task %s" % (view, source, OWNER[view]))
+    for line, what, label, technology in rels:
+        if not (label or "").strip():
+            out.append("%s line %d: %s has no label (G-3, GEN-04); owning task %s"
+                       % (source, line, what, OWNER[view]))
+        if view in TECHNOLOGY_VIEWS and not (technology or "").strip():
+            out.append("%s line %d: %s has no technology (G-3, C2-07); owning task %s"
+                       % (source, line, what, OWNER[view]))
+    return out
+
+
+def label_report():
+    """One line per core view: title, relationships, unlabelled ones and (C2, C3) ones without
+    technology. The section 12 Quality record runs it as
+    python3 -c "from tests import test_coverage as t; print('\\n'.join(t.label_report()))"
+    """
+    out = []
+    for view, (source, _) in VIEWS.items():
+        d = load(view)
+        if d is None:
+            out.append("%s: %s does not exist" % (view, source))
+            continue
+        rels = relationships(d)
+        line = "%s: title %s; %d relationships, %d unlabelled" % (
+            view, "yes" if (d.title or "").strip() else "no", len(rels),
+            sum(1 for r in rels if not (r[2] or "").strip()))
+        if view in TECHNOLOGY_VIEWS:
+            line += ", %d without technology" % sum(1 for r in rels if not (r[3] or "").strip())
+        out.append(line)
+    return out
+
+
+class RelationshipLabelTests(unittest.TestCase):
+    """G-2 and G-3 on every core view (assignment.md section 12 Quality; methods added below)."""
+
+    def check_view(self, view):
+        if load(view) is None:
+            source = VIEWS[view][0]
+            if COMPLETE:
+                self.fail("%s: the view source %s does not exist; owning task %s (DEL-01)"
+                          % (view, source, OWNER[view]))
+            self.skipTest("%s does not exist yet (VERIFY_COMPLETE=1 makes this a failure)" % source)
+        problems = label_problems(view)
+        self.assertFalse(problems, "\n".join(problems))
+
+
+def _label_test(view):
+    def test(self):
+        self.check_view(view)
+    test.__doc__ = "%s: a title and labelled relationships (contracts G-2, G-3)" % view
+    return test
+
+
+for _view in VIEWS:
+    setattr(RelationshipLabelTests, "test_%s" % _slug(_view), _label_test(_view))
+
+
 # --------------------------------------------------------------------------- matrix sanity
 def _assignment_matrix():
     """{(FC-nn, view): has a tick} from the assignment.md section 2.1 table."""
@@ -398,6 +498,18 @@ class OverviewIndexTests(unittest.TestCase):
             with self.subTest(view=view):
                 self.assertIn(preview_of(source), targets,
                               "docs/architecture.md must link the preview page %s (D-04)" % preview_of(source))
+
+    def test_overview_links_every_full_size_render(self):
+        # FND-06-01: the page column scales a large render down until its labels are
+        # unreadable, so every embedded render also gets a plain link to the full-size SVG.
+        self.require("docs/architecture.md")
+        targets = [t for is_image, t in links("docs/architecture.md") if not is_image]
+        for view, (source, _) in VIEWS.items():
+            with self.subTest(view=view):
+                self.assertTrue(render_of(source) in targets,
+                                "docs/architecture.md must link the full-size render %s next to its "
+                                "embedded copy, so its labels can be read (DEL-05, FND-06-01)"
+                                % render_of(source))
 
     def test_overview_has_no_mermaid_copies(self):
         text = self.require("docs/architecture.md")
