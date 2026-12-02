@@ -66,6 +66,8 @@ Implementer (lane agent), branch `task/TASK-06-core-integration`. All times UTC 
 
 **T032** at 2026-12-02T01:48:12Z on `a929a27`: `python3 scripts/verify.py --complete` exit 0: `PASS structure`, `PASS diagrams`, `PASS scope`, `PASS tests` (330 tests OK), `PASS render` (5 sources rendered), `PASS complete`, `GATE PASS`.
 
+**Final gate** on `00bbcfe` (the Evidence commit; the next commit changes only this Evidence text): `python3 scripts/verify.py` at 2026-12-02T01:49:28Z exit 0, `GATE PASS` (330 tests OK, 5 sources rendered); `python3 scripts/verify.py --complete` at 2026-12-02T01:49:33Z exit 0, `PASS complete`, `GATE PASS`.
+
 **`assignment.md` §12 walk** (01:48:26Z–01:48:33Z; per-module runs with `VERIFY_COMPLETE=1`: `test_c1_context` 22 OK, `test_c2_container` 35 OK, `test_c3_component` 48 OK, `test_seq_switch_on_light` 40 OK, `test_deployment` 39 OK, `test_consistency` 3 OK, `test_coverage` 30 OK).
 
 Core:
