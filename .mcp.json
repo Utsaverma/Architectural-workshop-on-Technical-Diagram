@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "mermaid-validator": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@rtuin/mcp-mermaid-validator@0.7.0"
+      ],
+      "env": {}
+    }
+  }
+}

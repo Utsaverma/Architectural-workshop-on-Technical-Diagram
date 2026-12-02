@@ -1,0 +1,34 @@
+# TASK-07 T033: npm registry metadata of the chosen MCP server (read-only lookup, no package downloaded or run)
+# captured: 2026-12-02T05:11:41Z (date -u)
+# maintainer contact fields are left out on purpose
+
+$ npm view @rtuin/mcp-mermaid-validator@0.7.0 name version description license homepage bin dependencies dist.integrity dist.unpackedSize --json
+{
+  "name": "@rtuin/mcp-mermaid-validator",
+  "version": "0.7.0",
+  "description": "An MCP server that validates mermaid diagrams",
+  "license": "MIT",
+  "homepage": "https://github.com/rtuin/mcp-mermaid-validator",
+  "bin": {
+    "mcp-mermaid-validator": "dist/main.js"
+  },
+  "dependencies": {
+    "@mermaid-js/mermaid-cli": "^11.4.2",
+    "@modelcontextprotocol/sdk": "^1.10.2",
+    "zod": "^3.24.3"
+  },
+  "dist.integrity": "sha512-5G4h16SdZ5HFLJBTpTvfvaQUurWiPEnE/0aS9naV4N7rbglSJMcSnck1G8rp3OPHvB2x/VawLt+wqCVV3a3XNw==",
+  "dist.unpackedSize": 37372
+}
+
+$ npm view @rtuin/mcp-mermaid-validator time --json   (release dates, tail)
+  "0.6.0": "2025-04-03T22:42:18.611Z",
+  "0.6.1": "2025-04-03T23:05:48.992Z",
+  "0.6.2": "2025-04-24T19:07:31.605Z",
+  "0.7.0": "2025-08-26T20:42:11.009Z"
+}
+
+$ npm view @rtuin/mcp-mermaid-validator dist-tags --json
+{
+  "latest": "0.7.0"
+}
