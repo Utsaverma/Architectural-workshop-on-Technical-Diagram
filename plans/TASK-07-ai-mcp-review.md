@@ -54,3 +54,11 @@ Faking a tool call. If MCP is unavailable, record it under "Limitations encounte
 ## Evidence
 
 <!-- Implementer fills this before sign-off. -->
+
+### Run 1 (pipeline step "TASK-07 #1 implement"): T033 done, paused at step 1a
+
+- Setup: `npm ci` at 2026-12-02T05:09:54Z (192 packages, 0 vulnerabilities). Baseline `python3 scripts/verify.py` at 2026-12-02T05:10:00Z: GATE PASS (355 tests, OK, skipped=1; 5 sources rendered).
+- Check-first: this lane writes no tests (Write scope), and the contracts have no rule for `.mcp.json` or the notes. The red check is the bonus completeness gate. `python3 scripts/verify.py --complete --bonus` at 2026-12-02T05:10:09Z: GATE FAIL with `missing deliverable: docs/ai-mcp-notes.md` (plus the v2 views, TASK-08, and the README notes link, TASK-09 T044). After the notes, at 2026-12-02T05:12:23Z, that line is gone and no heading is reported missing for "MCP setup" or "Limitations encountered". The remaining bonus failures are the v2 views, the README link and the DEL-03 headings outside this plan's write scope ("prompts used", "AI-generated improvements", "tools explored").
+- T033: the server is `@rtuin/mcp-mermaid-validator` 0.7.0 (stdio, `npx`), configured in `.mcp.json` at 2026-12-02T05:11:35Z with no secret (`env` empty). Registry metadata, read without installing (`npm view ... --json` at 2026-12-02T05:11:41Z): `docs/evidence/TASK-07-mcp-server-registry.txt`. Setup steps, the reason for the choice and the limitations: `docs/ai-mcp-notes.md`.
+- Gate: `python3 scripts/verify.py` at 2026-12-02T05:12:33Z: GATE PASS (355 tests, OK, skipped=1; 5 sources rendered).
+- Not done yet: step 1a (the human enables the server), T034 (MCP tool call), T035 (review findings), step 4 (the human's decisions), T036 (accepted fixes). No MCP tool call has been made.
