@@ -62,7 +62,7 @@ Preview: [docs/views/sequence/seq-switch-on-light.md](views/sequence/seq-switch-
 - **Hosting (DEP-01, DEP-02):** one cloud region (illustrative: AWS eu-west-1) holds a VPC across three Availability Zones. The public subnet holds the CDN, Static Web Hosting, WAF, Load Balancer, API Gateway and the IoT MQTT Broker endpoint (8883). The private application subnet holds the Kubernetes Cluster, which runs the seven services, and the Event Bus. The private data subnet holds the Core DB, Telemetry DB and State Cache.
 - **Trust boundaries (DEP-03, DEP-05, DEP-06):** the Home LAN sits behind the Home Router / Firewall's NAT with no inbound ports. The User Mobile Device and Web Browser are on the untrusted Internet. The Identity Provider, Push Notification Services and the optional Email/SMS Gateway sit outside the cloud boundary.
 - **Connection security (DEP-04):** the Smart Home Hub dials out to the IoT MQTT Broker over MQTT on TLS, port 8883, outbound-only, with mTLS and an X.509 device certificate. Clients use HTTPS and WSS on 443 through the WAF and Load Balancer. Internal hops use TLS, and services get their credentials from the Secrets Manager.
-- **Resilience and observability (DEP-07, DEP-08):** data stores, brokers and node groups are marked Multi-AZ, and the services send metrics, logs and traces to the Observability Stack over OTLP.
+- **Resilience and observability (DEP-07, DEP-08):** data stores, brokers, the API Gateway and node groups are marked Multi-AZ, every service runs at least two replicas, and the services send metrics, logs and traces to the Observability Stack over OTLP.
 
 ![Deployment diagram: trust zones, placement and connection security](../rendered/deployment/deployment.svg)
 
