@@ -102,7 +102,8 @@ Lane branch `task/TASK-05-deployment-view`, based on `0cfbaeb` after the rebase 
 
 **Open items**
 
-- Human review of the diff and the renders, explain-back and sign-off: TODO: human.
-- FND-05-03 is only partly fixed: a tall render, two long edges and two edge lines across zone titles. Accept, or ask for more: TODO: human.
-- FND-05-02: the attach points of the cluster edges did not move; only labels and colour carry the meaning. Accept: TODO: human.
-- FND-05-05: nothing proves the committed contract test is the file seen red at 16:47:50Z. Accept: TODO: human.
+- Triage (filled on main from the log): 'Fix all five (Recommended)' (chat question, 2026-12-01T17:07:20Z, log `20261201T170720Z-human-TASK-05-triage-1`).
+- Human review of the diff and the renders, explain-back and sign-off (filled on main from the log): 'Merge (Recommended)' (chat question, 2026-12-01T17:52:45Z, log `20261201T175245Z-human-TASK-05-signoff-2`).
+- FND-05-03 is only partly fixed: a tall render, two long edges and two edge lines across zone titles. Accepted at sign-off: 'Merge (Recommended)' (chat question, 2026-12-01T17:52:45Z, log `20261201T175245Z-human-TASK-05-signoff-2`).
+- FND-05-02: the attach points of the cluster edges did not move; only labels and colour carry the meaning. Accepted at sign-off: 'Merge (Recommended)' (chat question, 2026-12-01T17:52:45Z, log `20261201T175245Z-human-TASK-05-signoff-2`).
+- FND-05-05: nothing proves the committed contract test is the file seen red at 16:47:50Z. The Evidence correction was accepted at sign-off: 'Merge (Recommended)' (chat question, 2026-12-01T17:52:45Z, log `20261201T175245Z-human-TASK-05-signoff-2`).

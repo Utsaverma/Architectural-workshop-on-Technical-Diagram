@@ -111,4 +111,5 @@ Open items:
 - 10 line crossings remain in C2 (none through a shape or label).
 - FND-02-03 was closed by dropping "validates tokens" from the C1 label, not by adding an `apiGateway -> idp` arrow (both were offered in the finding).
 - `main` has moved since the lane's base `1270f67` (now `c380446`: the TASK-03 merge, plus `SPEC:` commits that change `assignment.md` D-04 and add contracts §7, the FC coverage contract for TASK-06). None of them touch this write scope. The lane needs a rebase and a gate run before merge; contracts §7 is outside this plan's context and was not checked against C1/C2.
-- Human sign-off. TODO: human.
+- Triage (filled on main from the log): 'Fix all six (Recommended)' (chat question, 2026-12-01T15:58:23Z, log `20261201T155823Z-human-TASK-02-triage-2`).
+- Human sign-off (filled on main from the log): 'Merge, keep the claim (Recommended)' (chat question, 2026-12-01T16:41:40Z, log `20261201T164140Z-human-TASK-02-signoff-3`). The explain-back was confirmed, and the human accepted as design decisions the Core DB wording "One schema per owning service", the FND-02-03 fix by trimming the C1 Identity Provider label, the registry label "Looks up devices" and the three stricter-than-contract tests.

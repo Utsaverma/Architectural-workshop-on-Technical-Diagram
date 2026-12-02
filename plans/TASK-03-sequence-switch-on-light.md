@@ -140,12 +140,12 @@ Notes for review (fix round):
 
 1. **The lane is behind main.** `main` now has `074b5e9` and `1270f67`. `1270f67` widens the render window (`scripts/puppeteer-config.json`, 1800x1400) and changes this plan's Requirements line to `GEN-01..GEN-07, GEN-09`. The committed SVG was rendered before that window change. After the next rebase, run `python3 scripts/render.py diagrams/sequence/seq-switch-on-light.mmd` and the gate again, and commit any changed render with its source and preview.
 2. **Render residual (FND-03-04).** At 3x zoom, a number badge still touches the lower edge of one or two glyphs where a self-message label crosses the lifeline, for example at step 3.
-3. **The failure branch draws only `TIMED_OUT`.** SEQ-06 says `TIMED_OUT/FAILED`. The fix round dropped the undrawn `FAILED` device-error case (FND-03-02). Whether `TIMED_OUT` alone meets SEQ-06 is for the human to confirm.
+3. **The failure branch draws only `TIMED_OUT`.** SEQ-06 says `TIMED_OUT/FAILED`. The fix round dropped the undrawn `FAILED` device-error case (FND-03-02). Whether `TIMED_OUT` alone meets SEQ-06 is for the human to confirm. Confirmed at sign-off (below).
 4. **The ack path must match C3.** The broker now delivers the ack to the Device Control Service (FND-03-01). The C3 view (TASK-04) is built in another lane and was not read here, so the two views have not been compared.
-5. **Triage record.** The pipeline passed the decision `fix` for FND-03-01..FND-03-08 to this lane. The human's logged answer (log id and UTC time) is not in this lane, so the triage field below stays `TODO: human`.
+5. **Triage record.** The pipeline passed the decision `fix` for FND-03-01..FND-03-08 to this lane. The human's logged answer (log id and UTC time) is not in this lane, so the triage field below stayed open in the lane. It was filled on main from the log after the merge.
 
 ### Sign-off
 
 - Review (reviewer role): ran. Findings FND-03-01..FND-03-08 were applied in the review fix round above.
-- Triage of review findings: TODO: human
-- Human sign-off (explain-back + merge decision): TODO: human
+- Triage of review findings (filled on main from the log): 'Apply recommended' (fix FND-03-01..06 and FND-03-08; FND-03-07 left to a spec decision) and, in the same answer set, 'Drop GEN-08 (Recommended)', which made FND-03-07 a fix: all eight = fix (chat question, 2026-12-01T12:05:07Z, logs `20261201T120507Z-human-TASK-03-triage-1` and `20261201T120507Z-human-gen-ids`).
+- Human sign-off (explain-back + merge decision) (filled on main from the log): 'Merge (Recommended)' (chat question, 2026-12-01T15:58:23Z, log `20261201T155823Z-human-TASK-03-signoff-2`). The human accepted the agent's choices named in the question: the broker hands the hub's state report to the Device Control Service as the ack; the failure branch draws `TIMED_OUT` only, as meeting SEQ-06; the queued command expires in the broker at the ack timeout (MQTT 5); the box names "Smart Home Platform: client apps" and "Smart Home Platform: cloud backend".
