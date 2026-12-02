@@ -87,9 +87,23 @@ Core:
 Quality:
 
 - [x] Names match the §7 catalogue in every diagram (GEN-03): `test_consistency` OK (G-4).
-- [x] Relationships are labelled, with protocols from C2 down (GEN-04, C2-07): parsed with `tests/helpers.py`, 0 unlabelled relationships in C1 (6), C2 (32), C3 (15), the sequence (31 messages) and the deployment (20 edges); 0 C2/C3 relationships without technology; every view has a title.
+- [x] Relationships are labelled, with protocols from C2 down (GEN-04, C2-07): re-recorded with its commands in the fix round below (FND-06-03). At 2026-12-02T04:47:52Z `VERIFY_COMPLETE=1 python3 -m unittest tests.test_coverage` 36 tests OK, including `RelationshipLabelTests` (contracts G-2 and G-3 on the five views); and `python3 -c "from tests import test_coverage as t; print('\n'.join(t.label_report()))"` printed: C1 6 relationships, C2 32, C3 15, Sequence 31, Deployment 20 (13 of them between two nodes, the G-3 scope), 0 unlabelled in each; 0 C2 or C3 relationships without technology; title yes for all five.
 - [ ] Each diagram has a narrative; the README indexes everything (GEN-07, GEN-08, DEL-04, DEL-05): **open item.** Narratives (G-7), the overview (DEL-05) and the README index of sources, renders, previews and render instructions with tool versions are done and checked. The GEN-08 link to the AI & MCP notes is missing, because `docs/ai-mcp-notes.md` does not exist yet; owned by TASK-09 (T044).
 - [x] The sequence diagram shows async acceptance and a failure path (SEQ-05, SEQ-06): `test_seq_switch_on_light` OK (S-f, S-g).
 - [x] The deployment diagram annotates connection security and places externals correctly (DEP-04..06): `test_deployment` OK (D-c..D-f).
 
 Review-only cells of contracts §7, observed by the implementer and left for the reviewer: C1 FC-02, the `smartHome↔hub` label reads "Sends device commands, receives device state"; C1 FC-04, the `owner→smartHome` and `member→smartHome` labels say "(mobile and web apps, over the internet)"; sequence FC-05, an `opt` block holds `notification→push`.
+
+**Review fix round (FND-06-01, FND-06-03; triage decision: fix).** Regression tests first, in `tests/test_coverage.py` (commit `861a2c6`, `label_report` scope in `c0dba88`): `OverviewIndexTests.test_overview_links_every_full_size_render` (every embedded render also has a plain link to its full-size SVG) and `RelationshipLabelTests` with `label_report()` (G-2 title, G-3 labels, technology on every C2 and C3 Rel). Scratch copies `.../scratchpad/task06-fix/d` and `/e` come from `git archive HEAD` at `93f973f` and run with `PYENV_VERSION=3.8.10`; no view was changed in the lane.
+
+| UTC (2026-12-02) | Where | Command | Real result |
+|---|---|---|---|
+| 04:46:44Z | lane, before the overview fix | `VERIFY_COMPLETE=1 python3 -m unittest tests.test_coverage.OverviewIndexTests.test_overview_links_every_full_size_render tests.test_coverage.RelationshipLabelTests` | exit 1, 6 tests, `FAILED (failures=4)`: "docs/architecture.md must link the full-size render rendered/c4/c1-context.svg ..." and the same for C2, C3 and the sequence; the deployment link and the 5 label tests ok |
+| 04:47:52Z | lane, after the fix (the tree then committed as `c0dba88` and `93f973f`) | the same command; then `VERIFY_COMPLETE=1 python3 -m unittest tests.test_coverage`; then the `label_report()` command above | 6 tests `OK`; 36 tests `OK`; the counts in the §12 Quality item |
+| 04:48:08Z | scratch `d`: `docs/architecture.md` from `a859379` (before the fix) | `VERIFY_COMPLETE=1 python3 -m unittest tests.test_coverage.OverviewIndexTests.test_overview_links_every_full_size_render` | exit 1, `FAILED (failures=4)`: C1, C2, C3 and the sequence lack the full-size link |
+| 04:48:08Z | scratch `e`: technology dropped from `Rel(notification, push, ...)` in C2, the `owner->>mobile` text emptied, the `hub --> homeRouter` label removed | `VERIFY_COMPLETE=1 python3 -m unittest tests.test_coverage.RelationshipLabelTests` | exit 1, `FAILED (failures=3)`: "c2-container.mmd line 66: Rel(notification, push) has no technology (G-3, C2-07)", "seq-switch-on-light.mmd line 27: owner->>mobile has no label (G-3, GEN-04)", "deployment.mmd line 64: hub --> homeRouter has no label (G-3, GEN-04)" |
+
+- FND-06-01 fixed in `docs/architecture.md` (commit `93f973f`): each of the five sections now ends with "Full size: [open the full-size SVG](...) to read its labels"; the deployment line no longer says "The render is wide"; the intro says the page column scales the larger renders down. No view, render or preview changed.
+- FND-06-03 fixed: the §12 Quality label item above now names its commands, their UTC time and their output.
+
+**Final gate after the fix round** on `93f973f` (the next commit changes only this Evidence text): `python3 scripts/verify.py` at 2026-12-02T04:48:24Z exit 0, `GATE PASS` (355 tests OK, skipped=1; 5 sources rendered); `python3 scripts/verify.py --complete` at 2026-12-02T04:48:29Z exit 0, `PASS complete`, `GATE PASS`.
