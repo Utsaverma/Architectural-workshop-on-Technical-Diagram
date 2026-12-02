@@ -59,7 +59,7 @@ C4Container
   Rel(deviceControl, registry, "Looks up devices", "HTTPS (internal)")
   BiRel(mqttBroker, hub, "Commands down, state up", "MQTT/TLS 8883, mTLS (hub-initiated)")
   Rel(hub, devices, "Actuates and reads<br/>", "Zigbee / Z-Wave /<br/>Thread / Wi-Fi")
-  Rel(mqttBroker, deviceState, "Forwards state reports and<br/>hub online/offline (Last Will)<br/>", "MQTT/TLS")
+  Rel(mqttBroker, deviceState, "Forwards state reports and<br/>hub online/offline<br/>(birth message / Last Will)<br/><br/>", "MQTT/TLS")
   Rel(deviceControl, eventBus, "Publishes<br/>command events<br/>", "Kafka/AMQP")
   Rel(deviceState, eventBus, "DeviceStateChanged", "Kafka/AMQP")
   Rel(eventBus, realtime, "State changes, read<br/>by every replica<br/>", "Kafka/AMQP")
