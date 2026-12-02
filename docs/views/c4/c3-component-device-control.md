@@ -7,7 +7,7 @@ Source: [`diagrams/c4/c3-component-device-control.mmd`](../../../diagrams/c4/c3-
 - Purpose and scope: the one Component view zooms into the Device Control Service, chosen because it carries the command path of the "switch ON a light" sequence diagram (research R-05). It shows the service's ten components and the five containers they use. The Automation & Scheduling Engine also sends rule commands to this service over HTTPS (Container view), into the same Command API Controller; it is left out here, because the catalogue keeps it to the Container and deployment views.
 - Intake: the API Gateway forwards the command, with its idempotency key and correlation ID, to the Command API Controller. The controller looks up the device through the Device Registry Client, then (1) authorizes with the Authorization Checker and (2) validates with the Command Validator. A failed check answers 403 or 422 at once and stores no command.
 - Record and dispatch: (3) the Command Tracker records the command as PENDING with a new commandId, idempotent per client request key, through the Command Repository in Core DB, and the controller answers 202 {commandId, PENDING}. (4) The tracker hands the command to the Command Dispatcher, which (5) publishes {commandId, correlation ID} to `homes/{homeId}/devices/{deviceId}/commands` (QoS 1, message expiry = ack timeout). Once it is published, the tracker marks the command SENT and saves its ack deadline.
-- Acknowledge: (6) the hub's state report on `homes/{homeId}/devices/{deviceId}/state` reaches the Device Response Consumer, which matches it by commandId, and (7) the tracker marks the command ACKED, or FAILED on a device error. When no ack arrives by the deadline, the Timeout & Retry Handler retries with the same commandId and then marks the command TIMED_OUT.
+- Acknowledge: (6) the hub's state report on `homes/{homeId}/devices/{deviceId}/state` reaches the Device Response Consumer, which matches it by commandId, and (7) the tracker marks the command ACKED, or FAILED on a device error. When no ack arrives by the deadline, the Timeout & Retry Handler retries with the same commandId and then marks the command TIMED_OUT. It also finds commands still PENDING after their deadline, for example when the service stopped between the 202 and the publish, and re-dispatches them through the Command Dispatcher with the same commandId (PENDING → SENT as above), so no command stays PENDING.
 - Publish: (8) on every terminal state the tracker calls the Domain Event Publisher, which (9) publishes one outcome event to the Event Bus: `DeviceCommandAcknowledged` (ACKED) or `DeviceCommandFailed` (FAILED, TIMED_OUT). `DeviceStateChanged` is not published here: the Device State Service publishes it from the same state report, as the Container view and the sequence diagram show.
 - State machine (data-model §4): PENDING → SENT → ACKED, FAILED or TIMED_OUT; ACKED, FAILED and TIMED_OUT are terminal. Every element outside the boundary (API Gateway, Device Registry Service, Core DB, Event Bus, IoT MQTT Broker) is the Container-view element of the same name.
 
@@ -32,7 +32,7 @@ C4Component
   Container(apiGateway, "API Gateway", "Managed API gateway / Kong / Envoy", "Validates the JWT and routes command calls.")
   ContainerDb(coreDb, "Core DB", "PostgreSQL", "Device Control Service schema: commands, status, ack deadlines.")
   ContainerQueue(eventBus, "Event Bus", "Kafka / RabbitMQ / NATS", "Internal domain events for other services.")
-  ContainerQueue(mqttBroker, "IoT MQTT Broker", "Managed MQTT (e.g. AWS IoT Core / EMQX / HiveMQ)", "Device-facing publish/subscribe; hubs connect outbound.")
+  ContainerQueue(mqttBroker, "IoT MQTT Broker", "Managed MQTT (e.g. AWS IoT Core / EMQX / HiveMQ)", "Device-facing publish/subscribe; hubs connect outbound; each hub certificate may use only its own homes/{homeId}/ topics.")
 
   Container_Boundary(deviceControl, "Device Control Service") {
     Component(registryClient, "Device Registry Client", "HTTP client", "Reads a device's home and capabilities.")
@@ -43,7 +43,7 @@ C4Component
     Component(responseConsumer, "Device Response Consumer", "MQTT subscriber (ack/state)", "Reads hub state reports and matches them to commands by commandId.")
     Component(authz, "Authorization Checker", "Policy check (user ↔ home ↔ device)", "Checks the user may control this device in this home, using the userId and homeId the API Gateway forwards from the validated JWT.")
     Component(cmdValidator, "Command Validator", "Capability + schema validation", "Checks the device supports the command and the payload is valid.")
-    Component(timeoutHandler, "Timeout & Retry Handler", "Scheduler", "Finds overdue SENT commands; retries with the same commandId, then times out.")
+    Component(timeoutHandler, "Timeout & Retry Handler", "Scheduler", "Finds overdue PENDING and SENT commands; re-dispatches each with the same commandId, then times out.")
     Component(tracker, "Command Tracker", "State machine", "Owns each command's state: PENDING, SENT, ACKED, FAILED, TIMED_OUT.")
   }
 
