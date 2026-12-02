@@ -59,7 +59,7 @@ Every ✔ is an expectation that the reviewer checks (§12). The elements `tests
 | Capability | C1 Context | C2 Container | C3 Component | Sequence | Deployment |
 |---|---|---|---|---|---|
 | FC-01 Control devices | ✔ users → system → hub/devices | ✔ Mobile App, Web App, Device Control Service | ✔ (Device Control is the C3 target, §9 D-02) | ✔ | ✔ |
-| FC-02 Real-time status | ✔ (implied by relationships) | ✔ Realtime Gateway, Device State Service, event bus | ✔ state-change event publishing | ✔ fan-out to **both** clients | ✔ |
+| FC-02 Real-time status | ✔ (implied by relationships) | ✔ Realtime Gateway, Device State Service, event bus | ✔ command outcome event publishing (`DeviceStateChanged` comes from the Device State Service) | ✔ fan-out to **both** clients | ✔ |
 | FC-03 Schedules & rules | — | ✔ Automation & Scheduling Engine | — | — | ✔ |
 | FC-04 Remote control | ✔ users reach the system over the internet | ✔ API Gateway | — | ✔ cloud path | ✔ home ↔ cloud boundary |
 | FC-05 Notifications | ✔ Push Notification Services (external) | ✔ Notification Service | — | COULD (SEQ-08) | ✔ external services |

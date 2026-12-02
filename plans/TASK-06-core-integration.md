@@ -15,7 +15,7 @@ Prove the five views together cover every capability. Assemble `docs/architectur
 ## Read only this context
 
 - `CLAUDE.md`, `CONTRIBUTING.md`, `.specify/memory/constitution.md`
-- `assignment.md` §2.1, §3.2, §5.1–§5.6, §5.8, §9, §12
+- `assignment.md` §2.1, §3.2, §5.1–§5.6, §5.8, §6.2, §7, §9, §12
 - `specs/001-smart-home-architecture/contracts/diagram-contracts.md` (all; §7 is the coverage contract)
 - `specs/001-smart-home-architecture/data-model.md` §1, §2
 - `specs/001-smart-home-architecture/tasks.md` Phase 7
