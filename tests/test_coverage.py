@@ -290,10 +290,11 @@ for _cap, _cells in MATRIX.items():
 TECHNOLOGY_VIEWS = (C2, C3)  # G-3: from C2 down, every C4 Rel has a technology argument
 
 
-def relationships(d):
-    """[(line, what, label, technology)] for every relationship G-3 covers in a parsed view:
-    C4 Rel macros, sequence messages, and flowchart edges between two nodes (an edge that
-    ends on a subgraph is not between two nodes). technology is None outside C4."""
+def relationships(d, g3_only=True):
+    """[(line, what, label, technology)] for the relationships of a parsed view: C4 Rel macros,
+    sequence messages and flowchart edges. technology is None outside C4. With g3_only, a
+    flowchart keeps only the edges G-3 covers, those between two nodes (an edge that ends on a
+    subgraph is not between two nodes)."""
     t = d.type or ""
     if t.startswith("C4"):
         return [(r.line, "%s(%s, %s)" % (r.macro, r.source, r.target), r.label, r.technology)
@@ -302,7 +303,7 @@ def relationships(d):
         return [(m.line, "%s%s%s" % (m.source, m.arrow, m.target), m.text, None) for m in d.messages]
     if t in FLOWCHART:
         return [(e.line, "%s %s %s" % (e.source, e.arrow, e.target), e.label, None) for e in d.edges
-                if e.source not in d.subgraphs and e.target not in d.subgraphs]
+                if not g3_only or (e.source not in d.subgraphs and e.target not in d.subgraphs)]
     return []
 
 
@@ -333,22 +334,27 @@ def label_problems(view):
 
 
 def label_report():
-    """One line per core view: title, relationships, unlabelled ones and (C2, C3) ones without
+    """One line per core view: title, every relationship and the unlabelled ones, the G-3 scope
+    when it is narrower (flowchart edges between two nodes), and (C2, C3) the Rels without
     technology. The section 12 Quality record runs it as
     python3 -c "from tests import test_coverage as t; print('\\n'.join(t.label_report()))"
     """
+    def unlabelled(rels):
+        return sum(1 for r in rels if not (r[2] or "").strip())
+
     out = []
     for view, (source, _) in VIEWS.items():
         d = load(view)
         if d is None:
             out.append("%s: %s does not exist" % (view, source))
             continue
-        rels = relationships(d)
+        every, g3 = relationships(d, g3_only=False), relationships(d)
         line = "%s: title %s; %d relationships, %d unlabelled" % (
-            view, "yes" if (d.title or "").strip() else "no", len(rels),
-            sum(1 for r in rels if not (r[2] or "").strip()))
+            view, "yes" if (d.title or "").strip() else "no", len(every), unlabelled(every))
+        if len(g3) != len(every):
+            line += " (G-3 scope, edges between two nodes: %d, %d unlabelled)" % (len(g3), unlabelled(g3))
         if view in TECHNOLOGY_VIEWS:
-            line += ", %d without technology" % sum(1 for r in rels if not (r[3] or "").strip())
+            line += ", %d without technology" % sum(1 for r in every if not (r[3] or "").strip())
         out.append(line)
     return out
 
