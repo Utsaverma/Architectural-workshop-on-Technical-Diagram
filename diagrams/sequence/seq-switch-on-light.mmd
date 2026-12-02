@@ -27,7 +27,7 @@ sequenceDiagram
     owner->>mobile: Tap Switch ON<br/>for the light
     mobile->>apiGateway: HTTPS POST command {deviceId, state: ON}<br/>with JWT bearer token and idempotency key
     apiGateway->>apiGateway: Validate JWT (signature, expiry, audience)
-    apiGateway->>deviceControl: Forward command {userId, homeId,<br/>deviceId, state: ON} (HTTPS/REST)
+    apiGateway->>deviceControl: Forward command {userId, homeId,<br/>deviceId, state: ON,<br/>idempotency key} (HTTPS/REST)
     deviceControl->>deviceControl: Authorize: user may control deviceId in homeId
     deviceControl->>deviceControl: Validate command: on/off supported, state: ON
     deviceControl->>coreDb: Insert command {commandId, deviceId,<br/>state: ON, status: PENDING} (SQL)

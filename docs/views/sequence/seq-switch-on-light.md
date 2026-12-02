@@ -4,7 +4,7 @@ Source: [`diagrams/sequence/seq-switch-on-light.mmd`](../../../diagrams/sequence
 
 ## Narrative
 
-- **Acceptance (steps 1-9):** the Homeowner taps Switch ON in the Mobile App, which sends the command over HTTPS with a JWT and an idempotency key, so a resent request does not create a second command. The API Gateway validates the token. The Device Control Service authorizes the user, validates the command, stores it in Core DB as `PENDING` and answers `202 Accepted {commandId}` straight away, so the app shows the light as *pending*, not ON.
+- **Acceptance (steps 1-9):** the Homeowner taps Switch ON in the Mobile App, which sends the command over HTTPS with a JWT and an idempotency key, so a resent request does not create a second command. The API Gateway validates the token and forwards the command with the key. The Device Control Service authorizes the user, validates the command, stores it in Core DB as `PENDING` and answers `202 Accepted {commandId}` straight away, so the app shows the light as *pending*, not ON.
 - **Device round trip (steps 10-15):** the command is published over MQTT (QoS 1, TLS) on `homes/{homeId}/devices/{deviceId}/commands`, with an MQTT 5 message expiry equal to the ack timeout. The IoT MQTT Broker delivers it to the Smart Home Hub over the hub's outbound mTLS connection, and the hub turns the Smart Light on over Zigbee. The light's report goes back on the `.../state` topic.
 - **Confirmation (steps 16-23):** the broker hands the state report to the Device Control Service as the ack. It marks the command `ACKED` and publishes `DeviceCommandAcknowledged`. Then `DeviceStateChanged` follows: the Device State Service updates the shadow and publishes it on the Event Bus, and the Realtime Gateway pushes the ON state over WSS to **both** the Mobile App and the Web App (`par`), with the same `{deviceId, state: ON, commandId}`. Only the ON state confirmed by the device changes what the apps show; the `202` only means the command was accepted.
 - **Only one client connected:** the fan-out targets every connected client of the home. A client that is not connected at that moment reads the current state when it reconnects.
@@ -47,7 +47,7 @@ sequenceDiagram
     owner->>mobile: Tap Switch ON<br/>for the light
     mobile->>apiGateway: HTTPS POST command {deviceId, state: ON}<br/>with JWT bearer token and idempotency key
     apiGateway->>apiGateway: Validate JWT (signature, expiry, audience)
-    apiGateway->>deviceControl: Forward command {userId, homeId,<br/>deviceId, state: ON} (HTTPS/REST)
+    apiGateway->>deviceControl: Forward command {userId, homeId,<br/>deviceId, state: ON,<br/>idempotency key} (HTTPS/REST)
     deviceControl->>deviceControl: Authorize: user may control deviceId in homeId
     deviceControl->>deviceControl: Validate command: on/off supported, state: ON
     deviceControl->>coreDb: Insert command {commandId, deviceId,<br/>state: ON, status: PENDING} (SQL)
