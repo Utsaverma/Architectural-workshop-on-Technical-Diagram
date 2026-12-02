@@ -9,12 +9,28 @@ The record behind the "Resulting change" column of [`../ai-mcp-notes.md`](../ai-
 | Applied by | AI: Claude Code, model `claude-opus-5-5`, as the implementer of pipeline step "TASK-07 #3 implement" |
 | Where | the TASK-07 lane checkout, branch `task/TASK-07-ai-mcp-review`, starting at commit `555e5b0` |
 | When | step started 2026-12-02T06:04:33Z; checks red at 06:46:18Z; checks green at 07:26:43Z |
-| Decision applied | the human's answer, 2026-12-02T06:02:56Z, chat (AskUserQuestion), log `20261202T060256Z-human-TASK-07-blocker-2`: accept 13 findings with the variants named there, defer AIR-01 (to TASK-08) and AIR-13 |
+| Decision applied | the human's logged answer, the option 'AI's recommendation (Recommended)', chat (AskUserQuestion), log `20261202T060256Z-human-TASK-07-blocker-2`, recorded 2026-12-02T06:02:56Z (the answer came before that time). The line also lists the decision per finding: AIR-01 deferred to TASK-08, AIR-13 deferred, the other 13 accepted, each with the variant the AI recommended |
 | Not applied | AIR-01 and AIR-13 (deferred): resulting change `none (deferred)` |
+
+## Prompt
+
+T036 ran on these instructions. Together they are the prompt for the AI-assisted diagram changes of this task (AI-01).
+
+1. The task plan, [`plans/TASK-07-ai-mcp-review.md`](../../plans/TASK-07-ai-mcp-review.md) step 5, quoted (unchanged since T036 started):
+
+   > 5. T036: apply the accepted findings test-first (the contract change first if needed), re-render, update the previews, gate green.
+
+2. The decision it applied: the human's logged answer, the option 'AI's recommendation (Recommended)' (log `20261202T060256Z-human-TASK-07-blocker-2`). With it the human adopted the AI recommendation of every `### AIR-nn` block in [`../ai-mcp-notes.md`](../ai-mcp-notes.md); the "Proposed change" line of each accepted block is the change T036 was asked to make.
+
+3. The text of the pipeline step "TASK-07 #3 implement" was written by the workflow script that drives the lane, not typed by the human. This lane holds no copy of it, so it is not quoted here. Under CONTRIBUTING.md §8 each step's request goes into its line of `logs/ai-interactions.jsonl`, which the orchestrator writes on `main` and which the bonus "Prompts used" section (TASK-09) is built from; lanes do not read or write that log.
 
 ## Check-first
 
-`tests/` is outside this plan's write scope, and a test change would be a `SPEC:` commit on `main`, so the checks for the accepted rows ran as a scratch `unittest` module outside the repository, as for T035 (the human allowed this approach for T036 in the same answer). It reads the lane's files with the lane's own parser, `tests/helpers.py`, and was run as `LANE_ROOT=<lane> python3 -I check_t036.py -v`. It is not part of the gate.
+In T036, `tests/` was outside this plan's write scope, and a test change would have been a `SPEC:` commit on `main`. The implementer chose to run the checks for the accepted rows as a scratch `unittest` module outside the repository, as T035 had done. It read the lane's files with the lane's own parser, `tests/helpers.py`, and was run as `LANE_ROOT=<lane> python3 -I check_t036.py -v`, outside the gate.
+
+**Correction (triage 3, FND-07-01).** An earlier version of this file said that approach had the human's permission, given in the same answer. It did not: the logged answer `20261202T060256Z-human-TASK-07-blocker-2` says nothing about tests, and the sentence calling the scratch checks acceptable came from the driving session's relaunch note for pause `TASK-07:blocker:2`, not from the human.
+
+**Now in the gate (triage 3, FND-07-02).** At triage 3 the human had the checks put into [`tests/test_ai_review_fixes.py`](../../tests/test_ai_review_fixes.py), class `AcceptedFindingsTest`, using `tests/helpers.py` (log `20261202T090310Z-human-TASK-07-triage-3`). The scratch module was outside the repository and is not available to the triage 3 run, so the 26 checks were written again from the table below, with the same names and assertions. One assertion is stricter than the table says: an accepted row's resulting change may not read "pending the decision", the placeholder the table had before T036.
 
 | Check | Finding | What it asserts |
 |---|---|---|
@@ -45,13 +61,19 @@ The record behind the "Resulting change" column of [`../ai-mcp-notes.md`](../ai-
 | `test_resulting_change_filled` | all | every accepted row has a resulting change; the deferred rows say `none (deferred)` |
 | `test_blocks_record_the_decision_source` | all | every `### AIR-nn` block has "Human decision" with the log id, and "Resulting change" |
 
-Runs (the real output, summarised):
+T036 runs of the scratch module (the real output, summarised):
 
 - **Red**, 2026-12-02T06:46:18Z, on `555e5b0` before any change: `Ran 26 tests`, `FAILED (failures=70)` (70 counts the subtests), exit 1; no check passed.
 - **Views done, notes not yet**, 2026-12-02T07:24:43Z: the 23 view checks `ok`; the 3 notes checks failed (45 subtest failures), exit 1.
 - **Green**, 2026-12-02T07:26:43Z: `Ran 26 tests`, `OK`, exit 0.
 
-The views' own contract tests in `tests/` were not changed and pass: `python3 -m unittest tests.test_c2_container tests.test_c3_component tests.test_seq_switch_on_light tests.test_deployment tests.test_coverage tests.test_consistency` gave `Ran 201 tests`, `OK` (2026-12-02T07:24Z).
+Runs of `tests/test_ai_review_fixes.py` at triage 3 (the real output, summarised; `<scratchpad>` is the session's temporary folder outside the repository):
+
+- **Red**, 2026-12-02T09:14:45Z: `git archive 91b9727` extracted to `<scratchpad>/pre-t036`, the module copied in, then `python3 -m unittest tests.test_ai_review_fixes.AcceptedFindingsTest` there: `Ran 26 tests`, `FAILED (failures=71)` (71 counts the subtests), exit 1; all 26 checks failed, none errored. `91b9727` is the last lane commit before the T036 fixes: the rebased copy of `555e5b0`, where T036 started, and it differs from it only in files from `main`.
+- **Green on the lane head before the triage 3 fixes**, `2b55da2`, 2026-12-02T09:14:45Z: `Ran 26 tests`, `OK`.
+- **Green on the lane head after the triage 3 fixes**: see the plan's Evidence, run 5.
+
+The views' own contract tests in `tests/` were not changed in T036 and passed: `python3 -m unittest tests.test_c2_container tests.test_c3_component tests.test_seq_switch_on_light tests.test_deployment tests.test_coverage tests.test_consistency` gave `Ran 201 tests`, `OK` (2026-12-02T07:24Z).
 
 ## What changed, view by view
 
@@ -94,3 +116,17 @@ The C3, SEQ and DEP findings are older than T036 and outside the accepted findin
 
 - `python3 scripts/verify.py` at 2026-12-02T07:25:51Z: `GATE PASS` (355 tests, OK, skipped=1; 5 sources rendered).
 - `python3 scripts/verify.py --complete --bonus` at 2026-12-02T07:26:01Z: `GATE FAIL` with the same six items as before T036 and nothing new: the README link to the notes (TASK-09 T044), the three v2 views (TASK-08), and the DEL-03 headings "prompts used", "AI-generated improvements" and "tools explored" (outside this plan's sections).
+
+## Triage 3: review fixes to the T036 result
+
+Pipeline step "TASK-07 #10 fix (review)", the human's triage of the T036 review (log `20261202T090310Z-human-TASK-07-triage-3`, plan step 5a). Each fix has a regression check in `tests/test_ai_review_fixes.py`, class `TriageThreeFixesTest`; all 12 failed on `2b55da2` before the fixes (2026-12-02T09:14:19Z: `Ran 38 tests`, `FAILED (failures=21)` counting subtests; the 26 T036 checks passed).
+
+| Finding | Change |
+|---|---|
+| FND-07-05 | SEQ step 4 forwards the idempotency key: `Forward command {userId, homeId,<br/>deviceId, state: ON,<br/>idempotency key} (HTTPS/REST)`, wrapped over three lines so it stays between its two lifelines; the Acceptance bullet says the API Gateway forwards the command with the key. |
+| FND-07-06 | C3: a dispatch deadline is stored at PENDING. Core DB "commands, status, dispatch and ack deadlines"; Command Repository "idempotency key, dispatch and ack deadlines"; Timeout & Retry Handler "Re-dispatches PENDING commands past their dispatch deadline and SENT ones past their ack deadline (same commandId), then times them out."; the "Record and dispatch" and "Acknowledge" bullets, the latter with "the hub ignores a commandId it has already applied". The optional label change on Timeout & Retry Handler → Command Tracker was not made. |
+| FND-07-07 | C2 IoT MQTT Broker → Device State Service `Forwards state reports and<br/>hub online/offline<br/>(birth message / Last Will)<br/><br/>`, and the C2 FC-02 bullet. |
+| FND-07-10 | C2 FC-02 (782 → 515 characters), FC-03 (527 → 502) and Key decisions (605 → 491) trimmed; the full AIR-07 and AIR-11 sentences moved to the notes' resulting changes. No C2 bullet is longer than 515 characters, the longest one before T036. |
+| FND-07-01, 02, 03, 04, 08, 09, SEC-07-01, 02, 03 | Text only: the notes, this file and the plan's Evidence. |
+
+Each changed source was re-rendered with `python3 scripts/render.py <source>` and its preview's ` ```mermaid ` block replaced with the source text. The changed areas were looked at in screenshots taken with the project's pinned headless Chrome (`node_modules/puppeteer`, a scratch script outside the repository; the `diagram-render-check` skill lives in the human's main checkout, which this step does not use). C2: the three-line presence label sits above its own arrow, clear of every box and of the other labels. C3: the Core DB, Command Repository and Timeout & Retry Handler boxes grow by up to two text lines and hold their text; the layout and every label stay where they were. SEQ: the first try, a two-line step 4, ran past the API Gateway lifeline and its step badge, so the label was wrapped over three lines no wider than its first line, which fits.
