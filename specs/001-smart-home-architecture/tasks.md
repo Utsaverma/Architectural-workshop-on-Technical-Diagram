@@ -99,13 +99,13 @@ description: "Task list for the Smart Home Automation Architecture Package"
 
 ### Tests for User Story 3 ⚠️
 
-- [ ] T021 [US3] Write `tests/test_c3_component.py` for contracts §3 (C3-a..C3-f, including the C3-d cross-check against `diagrams/c4/c2-container.mmd`); confirm red
+- [X] T021 [US3] Write `tests/test_c3_component.py` for contracts §3 (C3-a..C3-f, including the C3-d cross-check against `diagrams/c4/c2-container.mmd`); confirm red
 
 ### Implementation for User Story 3
 
-- [ ] T022 [US3] Author `diagrams/c4/c3-component-device-control.mmd` with the components from data-model §1.3 and command states from data-model §4 in the labels (`commandId`, retries/timeouts for C3-05), until the tests pass
-- [ ] T023 [US3] Render to `rendered/c4/c3-component-device-control.svg` with `python3 scripts/render.py diagrams/c4/c3-component-device-control.mmd`
-- [ ] T024 [US3] Write `docs/views/c4/c3-component-device-control.md` (the narrative traces intake → dispatch → ack → event)
+- [X] T022 [US3] Author `diagrams/c4/c3-component-device-control.mmd` with the components from data-model §1.3 and command states from data-model §4 in the labels (`commandId`, retries/timeouts for C3-05), until the tests pass
+- [X] T023 [US3] Render to `rendered/c4/c3-component-device-control.svg` with `python3 scripts/render.py diagrams/c4/c3-component-device-control.mmd`
+- [X] T024 [US3] Write `docs/views/c4/c3-component-device-control.md` (the narrative traces intake → dispatch → ack → event)
 
 **Checkpoint**: All three C4 levels are present and consistent.
 
