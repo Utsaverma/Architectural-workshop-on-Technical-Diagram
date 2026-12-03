@@ -33,6 +33,14 @@ are not changed. Only these definitions differ from v1, each for a reason the co
 V-d checks the v1 sources. EvolutionSummaryTest encodes US6 scenario 2 and plan step 4 (T042):
 the "Architecture evolution" section of docs/ai-mcp-notes.md lists every changed element (each
 alias whose declaration differs between a v1 view and its v2 view) and every affected view.
+
+Probe additions (test-writer, TASK-08 #4). V2SequenceProbeTest reads the section 4 rules on the
+cloud path itself (V-b): the inherited S-d, SEQ-01 and S-g checks can be met by the resync block
+after the alt, or by the whole cloud branch, which holds both the TIMED_OUT text and the
+happy-path pushes. It also checks US6 scenario 1 ("through the hub") in the sequence.
+V2HubProbeTest checks, on the v2 Container and Deployment views, US6 scenario 1 (a client
+reaches the devices through the hub), and the local automation and the reconnect sync of the
+US6 goal and independent test.
 """
 from __future__ import annotations
 
@@ -518,6 +526,189 @@ class EvolutionSummaryTest(unittest.TestCase):
     def test_summary_records_the_prompts(self):
         """Plan step 4 (T042): the summary records the prompts used."""
         self.assertRegex(self.section(), r"(?i)prompts? used")
+
+
+# =========================================================================== probe (TASK-08 #4)
+# Test-writer probe: rules of the plan's scope that the tests above let through. Each test
+# names the rule or scenario it reads.
+class V2SequenceProbeTest(unittest.TestCase):
+    """V-b: the section 4 rules held by the cloud path itself, and US6 scenario 1 in the
+    sequence."""
+
+    diagram = None
+
+    @classmethod
+    def setUpClass(cls):
+        cls.diagram = _load(SEQ_SOURCE)
+
+    def view(self):
+        if self.diagram is None:
+            self.fail("%s does not exist yet (T039)" % SEQ_SOURCE)
+        return self.diagram
+
+    def unreachable_branches(self):
+        """Keys (block, keyword, label) of the alt branches labelled 'cloud unreachable'."""
+        d = self.view()
+        keys = [(idx, kw, label) for idx, blk in enumerate(d.blocks) if blk.kind == "alt"
+                for kw, label in blk.branches if CLOUD_UNREACHABLE.search(label)]
+        self.assertTrue(keys, "V-b: no alt branch label contains 'cloud unreachable'")
+        return keys
+
+    def cloud_path(self):
+        """V-b 'the cloud path': the messages up to the end of the 'cloud unreachable' alt
+        block, outside its 'cloud unreachable' branches and outside the TIMED_OUT/FAILED
+        branches (S-g). The resync after the block is not part of it."""
+        d = self.view()
+        keys = set(self.unreachable_branches())
+        blocks = {k[0] for k in keys}
+        end = max((m.index for m in d.messages if any(r.block in blocks for r in m.blocks)),
+                  default=-1)
+        fail = _failure_branches_nested(d)
+        return [m for m in d.messages if m.index <= end and not seq.in_branches(m, keys)
+                and not seq.in_branches(m, fail)]
+
+    def test_v_b_s_d_cloud_path_confirms_on_to_both_clients(self):
+        """V-b with S-d and SEQ-01: the cloud path itself runs the S-d chain in order and ends
+        with realtime -> mobile and realtime -> web carrying 'state: ON'. The resync after the
+        block repeats eventBus -> realtime -> both clients, so it must not stand in for it."""
+        path = self.cloud_path()
+        at = -1
+        for source, target in seq.HAPPY_PATH:
+            found = next((m.index for m in path if m.index > at and m.target == target
+                          and (source is None or m.source == source)), None)
+            self.assertIsNotNone(found, "V-b/S-d: the cloud path has no %s->%s message after message %d"
+                                 % (source or "<any>", target, at))
+            at = found
+        for client in CLIENTS:
+            with self.subTest(client=client):
+                pushes = [m for m in path if m.index > at and (m.source, m.target) == ("realtime", client)]
+                self.assertTrue(pushes, "V-b/S-d: the cloud path has no realtime->%s after "
+                                "eventBus->realtime" % client)
+                self.assertTrue(any(seq.STATE_ON.search(m.text) for m in pushes),
+                                "V-b/SEQ-01: the cloud path's realtime->%s must carry 'state: ON'" % client)
+
+    def test_v_b_s_g_failure_branch_itself_tells_both_clients(self):
+        """V-b with S-g and SEQ-06: a TIMED_OUT/FAILED alt branch sends, in its own messages
+        (those whose innermost alt branch it is), a message to both mobile and web. The cloud
+        branch around it holds the happy-path pushes, so it must not stand in for it."""
+        d = self.view()
+        fail = _failure_branches_nested(d)
+        self.assertTrue(fail, "V-b/S-g: no alt branch names TIMED_OUT or FAILED")
+        for key in fail:
+            own = [m for m in d.messages if _innermost_alt(m) == key]
+            if set(CLIENTS) <= {m.target for m in own}:
+                return
+        self.fail("V-b/S-g: no TIMED_OUT/FAILED alt branch sends a message to both mobile and web "
+                  "itself (alt blocks on %s)" % ", ".join(sorted({"line %d" % d.blocks[k[0]].line
+                                                                   for k in fail})))
+
+    def test_us6_s1_unreachable_branch_reaches_the_light_through_the_hub(self):
+        """US6 scenario 1 'from a client on the home network to the devices through the hub':
+        in a 'cloud unreachable' branch, after mobile -> localApi, the Smart Home Hub or a hub
+        component (data-model section 1.5) sends the message to light."""
+        d = self.view()
+        hub_side = (HUB[0],) + LOCAL
+        for key in self.unreachable_branches():
+            msgs = seq.branch_messages(d, key)
+            asks = [m.index for m in msgs if (m.source, m.target) == ("mobile", "localApi")]
+            if asks and any(m.target == "light" and m.source in hub_side and m.index > min(asks)
+                            for m in msgs):
+                return
+        self.fail("US6 scenario 1: no 'cloud unreachable' branch has mobile->localApi followed by a "
+                  "message to light from %s" % ", ".join(hub_side))
+
+
+V2_HUB_VIEWS = (C2_SOURCE, DEP_SOURCE)
+
+
+def _hub_scope(d):
+    """The hub (C4 boundary or flowchart subgraph) and everything drawn inside it."""
+    ids = set(d.nodes) | set(d.subgraphs) | {e.alias for e in d.elements} | {b.alias for b in d.boundaries}
+    return {HUB[0]} | {i for i in ids if HUB[0] in d.ancestors(i)}
+
+
+def _links(d):
+    """(source, target, text) of every relationship (C4) or edge (flowchart) as written."""
+    if (d.type or "").startswith("C4"):
+        return [(r.source, r.target, " ".join((r.label, r.technology, r.description))) for r in d.rels]
+    return [(e.source, e.target, e.label) for e in d.edges]
+
+
+def _arrows(d):
+    """(tail, head) of every drawn arrow: C4 directed_pairs; a flowchart edge as written, and
+    also reversed when it has a head at its start or none at its end ('<-->', '---')."""
+    if (d.type or "").startswith("C4"):
+        return [p for r in d.rels for p in r.directed_pairs]
+    out = []
+    for e in d.edges:
+        out.append((e.source, e.target))
+        if e.arrow.startswith(("<", "o", "x")) or not e.arrow.endswith((">", "o", "x")):
+            out.append((e.target, e.source))
+    return out
+
+
+def _reaches_devices_through_hub(d, start):
+    """True when drawn arrows lead from `start` into the hub and on to `devices`, with every
+    hop in between inside the hub. As the v2 views draw it, an arrow on the hub's border (the
+    C4 boundary or the flowchart subgraph) stands for the components inside it; `start`
+    itself must have its own arrow into the hub."""
+    scope = _hub_scope(d)
+    arrows = _arrows(d)
+    todo = [h for t, h in arrows if t == start and h in scope]
+    seen = set()
+    while todo:
+        x = todo.pop()
+        if x in seen:
+            continue
+        seen.add(x)
+        tails = {x} | (set(d.ancestors(x)) & scope)
+        for t, h in arrows:
+            if t in tails:
+                if h == "devices":
+                    return True
+                if h in scope:
+                    todo.append(h)
+    return False
+
+
+class V2HubProbeTest(unittest.TestCase):
+    """US6 on the v2 Container and Deployment views: the local control path, the local
+    automation and the reconnect sync are drawn on the hub."""
+
+    def load(self, path):
+        d = _load(path)
+        if d is None:
+            self.fail("%s does not exist yet (T038, T040)" % path)
+        return d
+
+    def test_us6_s1_client_reaches_the_devices_through_the_hub(self):
+        """US6 scenario 1: a local control path from the Mobile App through the hub to the
+        devices, with no cloud element on it (V-a, V-c: mobile -> localApi on the LAN)."""
+        for path in V2_HUB_VIEWS:
+            with self.subTest(view=path):
+                self.assertTrue(_reaches_devices_through_hub(self.load(path), "mobile"),
+                                "US6 scenario 1: no drawn path from mobile into the hub and on to "
+                                "devices without leaving the hub")
+
+    def test_us6_local_automation_commands_stay_in_the_hub(self):
+        """US6 goal 'automations keep running on the home LAN when the cloud is unreachable':
+        in the Container view the Local Automation Engine's own relationships lead, inside the
+        hub, to the devices; a relationship to the cloud alone would not keep them running."""
+        self.assertTrue(_reaches_devices_through_hub(self.load(C2_SOURCE), "localAutomation"),
+                        "US6: the Local Automation Engine has no relationship that leads, inside the "
+                        "hub, to the devices")
+
+    def test_us6_reconnect_sync_link_is_the_cloud_sync_agents(self):
+        """US6 independent test 'the reconnect sync' and V-b (cloudSync -> mqttBroker): the
+        hub's link to the IoT MQTT Broker is drawn from the Cloud Sync Agent, or on the hub
+        border with a label that names the Cloud Sync Agent."""
+        agent = helpers.catalogue_index(_catalogue())["cloudSync"].name
+        for path in V2_HUB_VIEWS:
+            with self.subTest(view=path):
+                links = [x for x in _links(self.load(path)) if "mqttBroker" in x[:2]]
+                ok = [x for x in links if "cloudSync" in x[:2] or (HUB[0] in x[:2] and agent in x[2])]
+                self.assertTrue(ok, "US6: no link between mqttBroker and cloudSync, or between "
+                                "mqttBroker and the hub that names the %s" % agent)
 
 
 if __name__ == "__main__":
