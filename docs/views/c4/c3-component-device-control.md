@@ -63,7 +63,7 @@ C4Component
   Rel(responseConsumer, tracker, "7. Ack: ACKED, or<br/>FAILED on device error<br/>", "in-process call")
   Rel(timeoutHandler, tracker, "Unsent: re-send;<br/>no ack: retry,<br/>then TIMED_OUT<br/><br/>", "scheduled call")
   Rel(tracker, eventPublisher, "8. Terminal state", "in-process call")
-  Rel(eventPublisher, eventBus, "9. DeviceCommandAcknowledged or<br/>DeviceCommandFailed {commandId}<br/>", "Kafka/AMQP")
+  Rel(eventPublisher, eventBus, "9. DeviceCommandAcknowledged<br/>or DeviceCommandFailed<br/>{commandId}<br/><br/>", "Kafka/AMQP")
 
   %% Label offsets keep every label clear of boxes and lines in the pinned mmdc render.
   UpdateRelStyle(cmdApi, tracker, $offsetX="-178", $offsetY="27")
@@ -80,7 +80,7 @@ C4Component
   UpdateRelStyle(responseConsumer, tracker, $offsetX="-78", $offsetY="-23")
   UpdateRelStyle(timeoutHandler, tracker, $offsetX="-50", $offsetY="37")
   UpdateRelStyle(tracker, eventPublisher, $offsetX="6", $offsetY="-27")
-  UpdateRelStyle(eventPublisher, eventBus, $offsetX="21", $offsetY="98")
+  UpdateRelStyle(eventPublisher, eventBus, $offsetX="12", $offsetY="98")
 
   UpdateLayoutConfig($c4ShapeInRow="6", $c4BoundaryInRow="1")
 ```

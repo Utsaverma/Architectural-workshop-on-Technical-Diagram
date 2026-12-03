@@ -27,7 +27,7 @@ flowchart TB
       subgraph cloudEdge["Cloud edge / Public subnet"]
         cdn["CDN<br/>[Edge service]"]
         webHosting["Static Web Hosting<br/>[Object storage, CDN origin only]"]
-        waf["WAF<br/>[Managed WAF]"]
+        waf["WAF<br/>[Managed<br/>WAF]"]
         loadBalancer["Load Balancer<br/>[L7, TLS termination, Multi-AZ]"]
         apiGateway["API Gateway<br/>[Managed gateway, JWT validation, Multi-AZ]"]
         mqttBroker["IoT MQTT Broker<br/>[Managed MQTT, 8883, Multi-AZ]"]
