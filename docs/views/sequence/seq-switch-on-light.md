@@ -18,6 +18,11 @@ Source: [`diagrams/sequence/seq-switch-on-light.mmd`](../../../diagrams/sequence
 ## Source
 
 ```mermaid
+---
+config:
+  sequence:
+    width: 215
+---
 %% Satisfies: SEQ-01..SEQ-08, GEN-01..GEN-07, GEN-09
 sequenceDiagram
     title Switch ON a smart light: async command, device round trip, real-time confirmation

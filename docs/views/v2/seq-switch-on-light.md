@@ -21,6 +21,11 @@ Compare with the [v1 sequence](../sequence/seq-switch-on-light.md). Changed elem
 The image above is the reference render, made by `scripts/render.py` with the pinned `mmdc`; the gate checks that it matches the source. A live Mermaid preview of the block below may lay it out differently.
 
 ```mermaid
+---
+config:
+  sequence:
+    width: 215
+---
 %% Satisfies: AI-03, SEQ-01..SEQ-07, GEN-01..GEN-07, GEN-09
 sequenceDiagram
     title v2 Switch ON a smart light: cloud path, LAN fallback when the cloud is unreachable, resync
