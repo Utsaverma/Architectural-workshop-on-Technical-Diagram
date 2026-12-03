@@ -238,6 +238,85 @@ The AI reviewed the five core views for missing components, bottlenecks and sing
 - **Firmware updates and energy analytics**: outside the capabilities FC-01..FC-05.
 - **Layout of the renders** (overlaps, clipping): not part of AI-02. This review read the sources, not the renders.
 
+## Architecture evolution
+
+AI-03 (bonus) with decision D-05: **offline local fallback**. TASK-08 evolves the design so that devices stay controllable and automations keep running on the home LAN when the cloud is unreachable, and the hub resynchronizes afterwards (spec.md User Story 6). The v2 views sit beside the v1 views, which are unchanged. This is the before/after summary (T042); it also answers finding AIR-01, which was deferred to this task.
+
+### Affected views
+
+| View | Before (v1) | After (v2) | v2 preview |
+|---|---|---|---|
+| C2 Container | `diagrams/c4/c2-container.mmd` | `diagrams/v2/c2-container.mmd` | [`views/v2/c2-container.md`](views/v2/c2-container.md) |
+| Sequence "switch ON a smart light" | `diagrams/sequence/seq-switch-on-light.mmd` | `diagrams/v2/seq-switch-on-light.mmd` | [`views/v2/seq-switch-on-light.md`](views/v2/seq-switch-on-light.md) |
+| Deployment | `diagrams/deployment/deployment.mmd` | `diagrams/v2/deployment.mmd` | [`views/v2/deployment.md`](views/v2/deployment.md) |
+
+Not affected: **C1 System Context**, where the Smart Home Hub stays an external system of the platform (the `assignment.md` §5.7 option table lists no C1 change), and **C3 Component**, because the Device Control Service's dispatcher is not made connectivity-aware: a cloud command sent while the hub is unreachable still expires and ends `TIMED_OUT`, as in v1.
+
+### Before and after
+
+- **Before (v1)**: every device action and every schedule went through the cloud (app → API Gateway → Device Control Service → IoT MQTT Broker → hub), and the hub reached the broker only through the Home Router's NAT. A home internet outage, a router failure or a region outage stopped every switch and every schedule, even for a user standing in the home (AIR-01).
+- **After (v2)**: the Smart Home Hub runs four components (`data-model.md` §1.5). On the home LAN, the Mobile App finds the hub by mDNS and controls devices through the **Local Control API** over HTTPS/WSS with TLS; the hub checks the app's JWT against cached Identity Provider keys and authorizes the user for the home. The **Local Automation Engine** runs the cached schedules and rules on the hub. The **Cloud Sync Agent** holds the hub's outbound MQTT/TLS session, queues state changes in the **Local State Store** (SQLite) while the cloud is unreachable, and replays them on reconnect, after which the Device State Service, the Event Bus and the Realtime Gateway update every client. The cloud path, the trust zones and the hub's outbound-only link are as in v1.
+
+### Changed elements
+
+Every element added, removed or declared differently between a v1 view and its v2 view (`tests/test_v2_offline.py` computes this list from the sources and checks that each one is named here):
+
+| View | Element | Change |
+|---|---|---|
+| C2 | Smart Home Hub (`hub`) | From an external system (`System_Ext`) to `System_Boundary(hub, "Smart Home Hub")` holding the four new containers, still inside the Home network boundary. |
+| C2 | Local Control API (`localApi`) | Added: the hub's one command path, for LAN apps, local rules and cloud commands. |
+| C2 | Local Automation Engine (`localAutomation`) | Added: runs the cached schedules and rules on the hub. |
+| C2 | Cloud Sync Agent (`cloudSync`) | Added: holds the hub's MQTT session, queues state changes and replays them on reconnect. |
+| C2 | Local State Store (`localStore`) | Added: last known device state and the queue of changes for the cloud, owned by the Cloud Sync Agent. |
+| SEQ | Local Control API, Cloud Sync Agent | Added participants in the Home LAN box (the two §1.5 elements the catalogue lists for this view). |
+| SEQ | Notification Service, Push Notification Services | Removed, with the v1 optional notification step (SEQ-08, COULD), to stay within 15 participants (contract G-5). |
+| DEP | Smart Home Hub (`hub`) | From a node to a zone inside the Home LAN that holds the four components; its runtime is now `[Embedded Linux gateway]`, because the MQTT client is the Cloud Sync Agent. |
+| DEP | Local Control API, Local Automation Engine, Cloud Sync Agent, Local State Store | Added inside the Smart Home Hub zone. |
+
+Relationships and steps that changed (they are not elements, but a reader comparing the views needs them):
+
+- **C2, new**: Mobile App → Local Control API (`HTTPS/WSS on the home LAN, mDNS discovery, JWT checked with cached keys`); Cloud Sync Agent ↔ Local Control API and Local Automation Engine ↔ Local Control API (`Local IPC`); Cloud Sync Agent → Local State Store (`SQLite`).
+- **C2, relabelled**: IoT MQTT Broker ↔ Smart Home Hub (`Commands and rules down, state up; queued state on reconnect`, technology names the Cloud Sync Agent); Device Control Service ↔ IoT MQTT Broker (`Publishes commands and rule updates, receives acks`); Device State Service → Event Bus (`State changes` instead of `DeviceStateChanged`: the same event, a shorter label that fits beside the new LAN arrow); Automation & Scheduling Engine → Device Control Service (`Issues rule commands, sends rule updates for the hub (jittered, rate-limited)`, so every hop of a rule update names it, review finding FND-08-04).
+- **SEQ**: the v1 messages are now the "Cloud reachable" branch of a new `alt` block (steps 2–30); the new "Cloud unreachable" branch is steps 31–35 (Mobile App → Local Control API → Smart Light and back), and the new resync `opt` block is steps 36–41 (Cloud Sync Agent → IoT MQTT Broker → Device State Service → Event Bus → Realtime Gateway → both apps). A note before step 1 says the Cloud Sync Agent and the Local Control API run on the Smart Home Hub, and that in the cloud path the Smart Home Hub lifeline stands for the whole hub (its MQTT session, command path and radio); steps 33–34 name the hub radio (review finding FND-08-03).
+- **DEP, new edges**: Mobile App → Local Control API (green dotted, home LAN only; its label says the same phone, joined to the home Wi-Fi, starts inside the Home LAN and never passes the Home Router, review finding FND-08-05); Local Control API ↔ Cloud Sync Agent (local IPC). The hub → IoT MQTT Broker label now names the Cloud Sync Agent.
+
+### Design choices for review
+
+These choices are the AI's; the plan and the spec left them open. The human decided on them at the TASK-08 blocker pause (below). The last two were not asked by the pause: the driving session added them to the same chat question.
+
+- **The hub as a boundary**: contract V-a's first option, `System_Boundary(hub, "Smart Home Hub")`. Relationships drawn to the hub's border (in C2 and DEP) stand for the hub as a whole, so the v1 relationships to the hub keep their meaning.
+- **One local command path**: LAN apps, the Local Automation Engine and cloud commands all reach the devices through the Local Control API.
+- **LAN authentication**: TLS to the hub, and the app's existing JWT, checked by the hub against cached Identity Provider keys, with the user authorized for the home.
+- **Conflict rule: device-authoritative** for device state. The replayed state is what the device did; cloud commands sent during the outage have expired (v1's MQTT message expiry), so nothing conflicts. Last-writer-wins is not needed, because schedules and rules are edited only in the cloud and flow one way, to the hub.
+- **The Web App has no LAN path**: it is served from the CDN, so it waits for the cloud and catches up after the resync.
+- **Rule updates** reach the hub's cache through the Device Control Service and the IoT MQTT Broker; they are named in labels, with no new arrow.
+- **The v2 sequence leaves out v1's optional notification step** (SEQ-08, COULD) and its two participants, to stay within contract G-5's 15 participants. v1 keeps the step; v2 shows only the offline path and the resync (see Changed elements).
+- **C1 and C3 stay unchanged**, for the reasons under Affected views; no `SPEC:` change.
+
+**Human decision** (chat, AskUserQuestion, answered 2026-12-03T10:27:42Z, log `20261203T102742Z-human-TASK-08-blocker-1`). The human picked these options; their labels and texts are quoted:
+
+- For the choices as drafted here: 'Accept all as drafted (Recommended)', whose text read: 'Accept all as drafted; keep token expiry and hub certificate trust as open points. Then review, triage and sign-off run.'
+- For the notification step: 'Accept, leave it out (Recommended)', whose text read: 'v1 keeps the notification step; v2 shows only the offline path and the resync. The summary already lists the removal.'
+- For C1 and C3: 'Accept, C1 and C3 unchanged (Recommended)', whose text read: 'The notes already give both reasons. No SPEC change.'
+
+These answers decide the design choices only. The human review of the AI output (AI-05, below) and the sign-off are still open. The C2 arrow crossing (Open points) was not part of the question; the human's triage of the review findings (chat, AskUserQuestion, answered 2026-12-03T10:52:28Z, log `20261203T105228Z-human-TASK-08-triage-2`) sends it to the sign-off if no layout clears it.
+
+### AI use in this task
+
+The prompts used for this evolution (the DEL-03 "Prompts used" section, built from the log, is a later task's):
+
+- **T037–T042**: the AI implementer (Claude Code, model `claude-opus-5-5`) wrote the check-first test, the three v2 sources, their previews and this summary in pipeline step "TASK-08 #1 implement". The prompt was that step's instruction (summarised): implement plan TASK-08 test-first on the lane branch from contract §6 and `data-model.md` §1.5, reusing the v1 assertions, with only the plan's context. Log line `20261203T095056Z-implementer-TASK-08`. No MCP tool was used in this task.
+- **Recording the decisions**: in pipeline step "TASK-08 #2 implement", the same AI implementer wrote the human's answers into this section and the plan's evidence, and updated the plan's commit ids after the lane was rebased. The prompt was that step's instruction (summarised): continue plan TASK-08 from the lane's commits, record the human's answers to the blocker pause where the notes and the evidence ask for the decision on the design choices, and replace the pre-rebase commit ids. Log line `20261203T103317Z-implementer-TASK-08`. No view changed.
+- **Review fixes**: in pipeline step "TASK-08 #8 fix (review)", the same AI implementer applied the triaged review findings FND-08-01 to FND-08-06, each with a regression test in `tests/test_v2_offline.py`, and fixed by layout the render-check findings new in v2. The prompt was that step's instruction (summarised): apply the findings the human decided to fix, with regression tests that fail without the fix; fix the listed render findings by layout only; keep a finding that layout cannot fix open, with the reason. Log line `20261203T111426Z-implementer-TASK-08`. No MCP tool was used.
+- **Human review of the AI output** (AI-05): TODO: human.
+
+### Open points
+
+- **One arrow crosses a box in the C2 render.** The straight LAN arrow (Mobile App → Local Control API) crosses the Realtime Gateway box from top to bottom, through its name and description (review finding FND-08-01). No layout found clears it: a search over element orders of the pinned renderer's grid, and in the review round other shape widths and margins, `$c4ShapeInRow="5"`, the hub's containers in reverse order, the Smart Devices after the hub and the Home network above the platform, each keep a crossing, move it to another box or reflow the view. The C2 preview's drawing note says so. Per the human's triage (log `20261203T105228Z-human-TASK-08-triage-2`), accepting the crossing is the human's decision at sign-off.
+- **A token that expires during a long outage**: the views show the hub checking the app's JWT; what the hub accepts after that token expires (a grace period, or a hub-issued local credential) is not decided. The human kept it open (log `20261203T102742Z-human-TASK-08-blocker-1`).
+- **How the app trusts the hub's TLS certificate** on the LAN (for example, pinned at pairing) is not drawn. The human kept it open (same log line).
+- **What the hub authorizes against, and revocation while offline** (review finding FND-08-06): the views show the hub authorizing the user for the home, but not the data it authorizes against (for example, home membership cached from the User & Home Service through the Cloud Sync Agent, or a home claim in the JWT), nor how a member removed in the cloud loses LAN control while the hub is offline and that member's JWT is still valid. No design is decided; the human's triage keeps it open (log `20261203T105228Z-human-TASK-08-triage-2`).
+
 ## Limitations encountered
 
 - **A different Mermaid from the project's.** The server's range `mermaid ^12.2.0` resolved to Mermaid **12.4.1**, while the project pins Mermaid CLI 12.2.0 with Mermaid **12.3.0** (`package.json`, `package-lock.json`). An MCP result is a second opinion. The project's own render (`scripts/render.py` with the pinned `mmdc`) and the gate's render check (contract G-8) stay authoritative, so the MCP SVGs are not committed as renders.
