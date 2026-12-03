@@ -9,6 +9,13 @@ Plan plans/TASK-07-ai-mcp-review.md, step 5a (human, log 20261202T090310Z-human-
   assertions follow the table in docs/evidence/TASK-07-t036-fixes.md "Check-first".
 * ``TriageThreeFixesTest`` holds one regression check or more per finding fixed at triage 3
   (FND-07-01, 03, 04, 05, 06, 07, 08, 09, 10 and SEC-07-01, 02, 03).
+* ``SignoffTenReworkTest`` holds the checks of the rework the human asked for at the sign-off
+  (log 20261203T073356Z-human-TASK-07-signoff-10): the optional FND-07-06 label on Timeout &
+  Retry Handler -> Command Tracker covers both overdue cases and fits between its two boxes, and
+  every commit id that the notes, docs/evidence/ and the plan's Evidence cite is on the branch
+  (an id from before a rebase may stay only in the plan's map, next to the current id of the
+  same patch). The commit-id checks read the git history and skip where there is none (an
+  archive copy or a shallow clone).
 
 Sources are parsed with tests/helpers.py (research.md R-04), never the rendered SVG. The module
 needs nothing else from tests/, so it also runs on an older checkout of the lane (the red run).
@@ -16,7 +23,9 @@ needs nothing else from tests/, so it also runs on an older checkout of the lane
 Standard library only (Python 3.8).
 """
 import re
+import subprocess
 import unittest
+from pathlib import Path
 
 from tests import helpers
 
@@ -45,8 +54,23 @@ MCP_GO_AHEAD_LOG = "20261202T045949Z-human-mcp-go-ahead"
 DEFERRED = ("AIR-01", "AIR-13")
 DEFERRED_CHANGE = "none (deferred)"
 # FND-07-10: no C2 narrative bullet longer than the longest one before T036 (the FC-01 control
-# bullet, 515 characters at commit 91b9727). Constitution V asks for a short narrative.
+# bullet, 515 characters at commit b0f6c92). Constitution V asks for a short narrative.
 C2_BULLET_MAX = 515
+
+# The rework at the sign-off (human, chat, recorded 2026-12-03T07:33:56Z).
+SIGNOFF_LOG = "20261203T073356Z-human-TASK-07-signoff-10"
+EVIDENCE_DIR = "docs/evidence"
+# FND-07-06 label fit: Timeout & Retry Handler and Command Tracker sit side by side in the C3
+# layout, two c4ShapeMargin apart, and the pinned renderer draws their label in that gap. The
+# 12 px label font measures about 6.5 px per character (tests/test_c2_container.py
+# LABEL_CHAR_WIDTH), so a label line of gap / 6.5 characters or fewer stays clear of both boxes.
+LABEL_CHAR_WIDTH = 6.5
+DEFAULT_SHAPE_MARGIN = 50  # the renderer's default when the front matter does not set it
+# A commit id as these files cite it: 7 to 40 lower-case hex digits with a letter and a digit
+# (so plain numbers and words like 'defaced' are not read as ids).
+_HEX_TOKEN = re.compile(r"\b[0-9a-f]{7,40}\b")
+# The plan's map of rebased ids: a table whose header has 'Current id' and 'Earlier ids'.
+MAP_CURRENT, MAP_EARLIER = "current id", "earlier ids"
 
 _BR = re.compile(r"<br\s*/?>", re.I)
 _FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
@@ -156,6 +180,78 @@ def detail_blocks(lines):
 
 def plan_evidence():
     return "\n".join(section(read(PLAN), "Evidence"))
+
+
+# ====================================================================== git (sign-off rework)
+def _git(args, stdin=None):
+    """git's standard output in the repository root, or None when git is missing or fails."""
+    try:
+        done = subprocess.run(["git", "-C", str(ROOT)] + list(args), input=stdin, stdout=subprocess.PIPE,
+                              stderr=subprocess.DEVNULL, universal_newlines=True, timeout=60, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return done.stdout if done.returncode == 0 else None
+
+
+def branch_commits():
+    """The full ids of every commit reachable from HEAD, or None where this checkout has no
+    complete git history of its own (no git, an archive copy, a shallow clone)."""
+    top = _git(["rev-parse", "--show-toplevel"])
+    if top is None or Path(top.strip()).resolve() != ROOT.resolve():
+        return None
+    if (_git(["rev-parse", "--is-shallow-repository"]) or "").strip() != "false":
+        return None
+    out = _git(["rev-list", "HEAD"])
+    return set(out.split()) if out else None
+
+
+def commit_ids(text):
+    """[(line number, token)] of the commit-id tokens in text."""
+    out = []
+    for no, line in enumerate(text.splitlines(), 1):
+        for tok in _HEX_TOKEN.findall(line):
+            if re.search(r"[a-f]", tok) and re.search(r"\d", tok):
+                out.append((no, tok))
+    return out
+
+
+def resolve_commit(token):
+    """The full id of the commit token names in this repository's objects, or None."""
+    out = _git(["rev-parse", "--verify", "--quiet", token + "^{commit}"])
+    return out.strip() if out else None
+
+
+def patch_ids(full_ids):
+    """{full commit id: stable patch id} for the given commits (git patch-id --stable)."""
+    if not full_ids:
+        return {}
+    shown = _git(["show", "--no-color", "--no-ext-diff"] + sorted(full_ids))
+    out = _git(["patch-id", "--stable"], stdin=shown) if shown else None
+    pairs = (line.split() for line in (out or "").splitlines())
+    return {c: p for p, c in (x for x in pairs if len(x) == 2)}
+
+
+def id_map_rows(lines):
+    """[(line number, current id cell, earlier ids cell)] of the plan's map table, and the set of
+    line numbers (1-based, within lines) that the table occupies."""
+    rows, header, taken = [], None, set()
+    for no, line in enumerate(lines, 1):
+        s = line.strip()
+        if not (s.startswith("|") and s.endswith("|")):
+            header = None
+            continue
+        cells = [c.strip().strip("*` ").lower() for c in s[1:-1].split("|")]
+        raw = [c.strip() for c in s[1:-1].split("|")]
+        if header is None:
+            if MAP_CURRENT in cells and MAP_EARLIER in cells:
+                header = (cells.index(MAP_CURRENT), cells.index(MAP_EARLIER))
+                taken.add(no)
+            continue
+        taken.add(no)
+        if all(re.fullmatch(r":?-{3,}:?", c) for c in raw):
+            continue
+        rows.append((no, raw[header[0]], raw[header[1]]))
+    return rows, taken
 
 
 class Base(unittest.TestCase):
@@ -532,6 +628,103 @@ class TriageThreeFixesTest(Base):
         self.assertRegex(text, r"<folder>/<name>\.svg", "SEC-07-03: the file the tool writes is not named")
         self.assertRegex(text, r"(?i)leave out `?folder`?[^.]*outside the repository",
                          "SEC-07-03: no advice on where the tool may write")
+
+
+# ====================================================================== sign-off rework
+class SignoffTenReworkTest(Base):
+    """The rework asked for at the sign-off (log 20261203T073356Z-human-TASK-07-signoff-10)."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.reachable = branch_commits()
+
+    def need_history(self):
+        if self.reachable is None:
+            self.skipTest("no complete git history here (an archive copy or a shallow clone)")
+
+    def on_branch(self, token):
+        return any(full.startswith(token) for full in self.reachable)
+
+    # ----------------------------------------------------------------- FND-07-06 (optional label)
+    def test_fnd_07_06_timeout_label_covers_both_overdue_cases(self):
+        """The label names both cases the Timeout & Retry Handler handles: a command never
+        published (still PENDING after its dispatch deadline) is sent again, and a command with no
+        ack is retried and then TIMED_OUT. PENDING and dispatch are not used on this arrow:
+        tests/test_c3_component.py reads them as command-path stages, whose arrows start at an
+        element reached from the API Gateway, and nothing calls the handler."""
+        r = self.rel(C3, "timeoutHandler", "tracker")
+        label = flat(r.label)
+        self.assertRegex(label, r"(?i)\b(?:unsent|not (?:yet )?(?:sent|published))\b[^;]*\bre-?(?:send|publish)",
+                         "FND-07-06: the label does not say that a command never published is sent again")
+        self.assertRegex(label, r"(?i)\bno ack\b[^;]*\bretry\b[^;]*\bTIMED_OUT\b",
+                         "FND-07-06: the label does not keep 'no ack: retry, then TIMED_OUT'")
+        self.assertEqual(flat(r.technology), "scheduled call")
+
+    def test_fnd_07_06_timeout_label_fits_between_its_boxes(self):
+        """Each line of the label is short enough for the gap between the two boxes."""
+        text = read(C3)
+        body = helpers.split_front_matter(text)[1]
+        m = re.search(r"(?m)^\s+c4ShapeMargin:\s*(\d+)\s*$", text[:len(text) - len(body)])
+        margin = int(m.group(1)) if m else DEFAULT_SHAPE_MARGIN
+        most = int(2 * margin // LABEL_CHAR_WIDTH)
+        r = self.rel(C3, "timeoutHandler", "tracker")
+        for line in _BR.split(r.label):
+            with self.subTest(line=line):
+                self.assertLessEqual(len(line.strip()), most, "FND-07-06: the label line %r is wider than the "
+                                     "%d px gap between the boxes (about %d characters)" % (line, 2 * margin, most))
+
+    # ----------------------------------------------------------------- commit ids
+    def test_notes_and_evidence_cite_only_commits_on_the_branch(self):
+        """Every commit id in the notes and in docs/evidence/ is on the branch: an id from before
+        a rebase is replaced by the current id of the same patch."""
+        self.need_history()
+        files = [NOTES] + sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / EVIDENCE_DIR).iterdir()
+                                 if p.suffix in (".md", ".txt"))
+        stale = ["%s line %d: %s" % (rel, no, tok) for rel in files for no, tok in commit_ids(read(rel))
+                 if not self.on_branch(tok)]
+        self.assertEqual(stale, [], "commit ids that are not on the branch:\n" + "\n".join(stale))
+
+    def test_plan_evidence_cites_old_ids_only_in_its_map(self):
+        """In the plan's Evidence an id from before a rebase stays only in the map table
+        ('Current id', 'Earlier ids'); every other id there is on the branch."""
+        self.need_history()
+        lines = section(read(PLAN), "Evidence")
+        rows, taken = id_map_rows(lines)
+        self.assertTrue(rows, "the plan's Evidence has no map of rebased ids (a table with '%s' and '%s')"
+                        % (MAP_CURRENT, MAP_EARLIER))
+        stale = ["Evidence line %d: %s" % (no, tok) for no, tok in commit_ids("\n".join(lines))
+                 if no not in taken and not self.on_branch(tok)]
+        self.assertEqual(stale, [], "ids outside the map that are not on the branch:\n" + "\n".join(stale))
+
+    def test_plan_map_pairs_each_earlier_id_with_the_same_patch_on_the_branch(self):
+        """Each row of the map gives one current id, on the branch, and the earlier ids of the same
+        patch (git patch-id --stable); an earlier id this clone no longer has is not compared."""
+        self.need_history()
+        rows, _ = id_map_rows(section(read(PLAN), "Evidence"))
+        self.assertTrue(rows, "the plan's Evidence has no map of rebased ids")
+        pairs, wanted = [], set()
+        for no, current_cell, earlier_cell in rows:
+            current = [t for _, t in commit_ids(current_cell)]
+            earlier = [t for _, t in commit_ids(earlier_cell)]
+            with self.subTest(row=no):
+                self.assertEqual(len(current), 1, "map row %d: give exactly one current id" % no)
+                self.assertTrue(earlier, "map row %d: no earlier id" % no)
+                self.assertTrue(self.on_branch(current[0]), "map row %d: %s is not on the branch" % (no, current[0]))
+            if len(current) != 1:
+                continue
+            full = resolve_commit(current[0])
+            for tok in earlier:
+                old = resolve_commit(tok)
+                if full and old:
+                    pairs.append((no, current[0], tok, full, old))
+                    wanted.update((full, old))
+        pid = patch_ids(wanted)
+        for no, cur, tok, full, old in pairs:
+            with self.subTest(row=no, earlier=tok):
+                self.assertIn(full, pid, "map row %d: no patch id for %s" % (no, cur))
+                self.assertEqual(pid.get(old), pid.get(full),
+                                 "map row %d: %s is not the same patch as %s" % (no, tok, cur))
 
 
 if __name__ == "__main__":
