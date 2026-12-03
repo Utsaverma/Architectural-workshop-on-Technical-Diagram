@@ -16,7 +16,9 @@ module in tests/ read them before this one:
   three rows (spec.md SC-006), a rationale per finding (plan step 3), and a review of all five
   core views (plan Goal; data-model.md section 2 paths).
 * ``docs/evidence/`` (plan Security line; AI-04): no secret in the configuration, the notes or
-  the evidence.
+  the evidence, and no personal data there either: no absolute home-folder path and no email
+  address (review finding SEC-07-04; the human's answer 'Fix it now', log
+  20261203T060649Z-human-TASK-07-triage-5). Placeholders such as ``<scratchpad>`` stay allowed.
 
 Each detector is first proven on built fixtures (a passing and a failing case), so a green run
 on the repository means the files are clean, not that the check is blind. Fixture secrets are
@@ -88,6 +90,30 @@ def secret_findings(text):
     out = []
     for no, line in enumerate(text.splitlines(), 1):
         for kind, pattern in SECRET_PATTERNS:
+            if pattern.search(line):
+                out.append((no, kind))
+    return out
+
+
+# ------------------------------------------------------------------ personal-data detector (SEC-07-04)
+# Absolute paths that name the user's home folder (also in the dashed form Claude Code gives a
+# project's scratch folder) or the macOS per-user temp folder, and email addresses. A name segment
+# must be a literal name: a placeholder such as <scratchpad>, <name>, ${USER} or $HOME never matches.
+_NOT_AFTER_PATH_CHAR = r"(?<![A-Za-z0-9._-])"
+PERSONAL_DATA_PATTERNS = (
+    ("home-folder path", re.compile(_NOT_AFTER_PATH_CHAR + r"/(?:Users|home)/[A-Za-z0-9._-]+/")),
+    ("macOS per-user temp folder", re.compile(_NOT_AFTER_PATH_CHAR + r"(?:/private)?/var/folders/[A-Za-z0-9._+-]+/")),
+    ("encoded home-folder path", re.compile(r"(?<![A-Za-z0-9])-Users-[A-Za-z0-9._]+-")),
+    ("email address", re.compile(r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*"
+                                 r"\.[A-Za-z]{2,}(?![A-Za-z0-9-])")),
+)
+
+
+def personal_data_findings(text):
+    """[(line number, kind)] for every home-folder path or email address in text."""
+    out = []
+    for no, line in enumerate(text.splitlines(), 1):
+        for kind, pattern in PERSONAL_DATA_PATTERNS:
             if pattern.search(line):
                 out.append((no, kind))
     return out
@@ -315,6 +341,32 @@ CLEAN_SAMPLES = (
 )
 
 
+def _built_personal_data():
+    """(kind, sample) per personal-data form, with a made-up name, assembled at run time."""
+    name = "alex"
+    return (
+        ("home-folder path", "/Us" + "ers/" + name + "/workspace/repo/docs"),
+        ("home-folder path", "cwd `/ho" + "me/" + name + "/.npm/_npx`"),
+        ("macOS per-user temp folder", "/private" + "/var/fol" + "ders/" + "xy/abc123def/T/out.svg"),
+        ("macOS per-user temp folder", "/var/fol" + "ders/" + "xy/abc123def/T/"),
+        ("encoded home-folder path", "/private/tmp/claude-501/-Us" + "ers-" + name + "-workspace-repo/scratchpad"),
+        ("email address", "Author: " + name + "." + "doe" + "@" + "example" + ".com"),
+    )
+
+
+CLEAN_PERSONAL_SAMPLES = (
+    "`<scratchpad>/mcp-out/c1-context.svg`",
+    '"folder": "<scratchpad>/mcp-out"',
+    "/Users/<name>/workspace and /home/${USER}/.npm and $HOME/.cache",
+    "~/.cache/puppeteer",
+    "homes/{homeId}/devices/{deviceId}/state",
+    "https://example.com/home/index/",
+    "npx -y @peng-shawn/mermaid-mcp-server@0.3.0 with mermaid@12.4.1",
+    "font-size:16px;fill:#333;}@keyframes edge-animation-frame",
+    "Co-Authored-By: a model, the trailer quoted without its address",
+)
+
+
 class DetectorFixtureTest(unittest.TestCase):
     """The detectors themselves, on passing and failing fixtures."""
 
@@ -327,6 +379,16 @@ class DetectorFixtureTest(unittest.TestCase):
         for sample in CLEAN_SAMPLES:
             with self.subTest(sample=sample[:40]):
                 self.assertEqual(secret_findings(sample), [])
+
+    def test_sec_07_04_personal_data_detector_finds_each_kind(self):
+        for kind, sample in _built_personal_data():
+            with self.subTest(kind=kind, sample=sample[:12]):
+                self.assertIn(kind, [k for _, k in personal_data_findings(sample)])
+
+    def test_sec_07_04_personal_data_detector_passes_clean_text_and_placeholders(self):
+        for sample in CLEAN_PERSONAL_SAMPLES + CLEAN_SAMPLES:
+            with self.subTest(sample=sample[:40]):
+                self.assertEqual(personal_data_findings(sample), [])
 
     def test_pin_reader(self):
         good = {"@scope/pkg@1.2.3": "1.2.3", "pkg@0.3.0": "0.3.0", "pkg@1.0.0-beta.1": "1.0.0-beta.1"}
@@ -594,7 +656,7 @@ class AiMcpNotesTest(unittest.TestCase):
 class NoSecretsTest(unittest.TestCase):
     """Plan Security line and AI-04 ('secrets redacted'): .mcp.json, the notes and docs/evidence/."""
 
-    def test_no_secret_in_the_mcp_config_notes_or_evidence(self):
+    def _scan(self, detector):
         paths = [p for p in (MCP_CONFIG, NOTES) if p.is_file()]
         if EVIDENCE.is_dir():
             paths += sorted(p for p in EVIDENCE.rglob("*") if p.is_file())
@@ -602,9 +664,18 @@ class NoSecretsTest(unittest.TestCase):
         found = []
         for path in paths:
             text = path.read_text(encoding="utf-8", errors="replace")
-            for no, kind in secret_findings(text):
+            for no, kind in detector(text):
                 found.append("%s line %d: %s" % (path.relative_to(ROOT), no, kind))
+        return found
+
+    def test_no_secret_in_the_mcp_config_notes_or_evidence(self):
+        found = self._scan(secret_findings)
         self.assertEqual(found, [], "secret-shaped strings (redact them):\n" + "\n".join(found))
+
+    def test_sec_07_04_no_home_path_or_email_in_the_mcp_config_notes_or_evidence(self):
+        found = self._scan(personal_data_findings)
+        self.assertEqual(found, [], "personal data (shorten to a placeholder such as <scratchpad>):\n"
+                         + "\n".join(found))
 
 
 if __name__ == "__main__":
