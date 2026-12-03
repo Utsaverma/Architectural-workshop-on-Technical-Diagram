@@ -11,7 +11,7 @@ flowchart TB
       cloudSync["Cloud Sync Agent<br/>[MQTT client, queue + reconnect sync]"]
       localStore[("Local State Store<br/>[Embedded DB, SQLite]")]
       localAutomation["Local Automation Engine<br/>[Cached schedules and rules]"]
-      localApi["Local Control API<br/>[HTTPS/WSS on the LAN, mDNS discovery]"]
+      localApi["Local Control API<br/>[HTTPS/WSS<br/>on the LAN,<br/>mDNS<br/>discovery]"]
     end
     devices["Smart Devices (Lights, Thermostats, Switches)<br/>[Zigbee / Z-Wave / Thread-Matter / Wi-Fi]"]
     homeRouter["Home Router / Firewall<br/>[NAT, no inbound ports]"]
@@ -87,7 +87,7 @@ flowchart TB
   k8sCluster -.->|"services: OTLP over TLS<br/>(metrics, logs, traces)"| observability
   notification -->|"HTTPS 443 via NAT egress<br/>(APNs / FCM)"| push
   notification -.->|"HTTPS 443 (optional)"| msgGateway
-  mobile -.->|"Offline fallback, phone on the home LAN (Wi-Fi):<br/>HTTPS / WSS with TLS to the hub, found by mDNS,<br/>JWT checked against cached Identity Provider keys"| localApi
+  mobile -.->|"Offline fallback, same phone joined to the home Wi-Fi:<br/>starts inside the Home LAN, never passes the Home Router;<br/>HTTPS / WSS with TLS to the hub, found by mDNS,<br/>JWT checked against cached Identity Provider keys"| localApi
 
 
   localApi <-->|"Local IPC: commands and rule updates<br/>from the cloud, state changes to it"| cloudSync

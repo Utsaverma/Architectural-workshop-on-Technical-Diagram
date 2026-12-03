@@ -11,7 +11,7 @@ Compare with the [v1 deployment view](../deployment/deployment.md). Changed elem
 ## Narrative
 
 - **What changed (AI-03)**: the Smart Home Hub runs the Local Control API, the Local Automation Engine, the Cloud Sync Agent and the Local State Store (SQLite). When the cloud is unreachable, a phone on the home Wi-Fi reaches the Local Control API over HTTPS/WSS with TLS, finds the hub by mDNS, and the hub checks the app's JWT against cached Identity Provider keys. The path stays inside the Home LAN.
-- **Trust boundaries**: the same zones as v1: the Home LAN behind NAT, the client devices on the untrusted Internet, the public cloud edge, the private application and data subnets, and the external services. The LAN path crosses no cloud boundary, and the Home Router still opens no inbound port.
+- **Trust boundaries**: the same zones as v1: the Home LAN behind NAT, the client devices on the untrusted Internet, the public cloud edge, the private application and data subnets, and the external services. The LAN path crosses no cloud boundary, and the Home Router still opens no inbound port. The green dotted LAN arrow starts at the Mobile App, which is drawn in the Internet zone; that zone crossing is a drawing convention only: on the offline path the same phone is joined to the home Wi-Fi, so the request starts inside the Home LAN and never passes the Home Router (the arrow's label says so).
 - **Hub link**: the Cloud Sync Agent holds the hub's only cloud connection: MQTT over TLS on port 8883, outbound-only through the Home Router's NAT, mTLS with the hub's X.509 device certificate, and a topic ACL limited to its own homeId topics. While the cloud is unreachable it queues state changes in the Local State Store and replays them when it reconnects.
 - **Clients (443)**: unchanged: the Web App's assets come from the CDN over HTTPS 443, and the Mobile App and the Web App reach the WAF with HTTPS 443 (REST) and WSS 443 with an OIDC JWT.
 - **Secrets**: unchanged in the cloud: the services read their secrets from the Secrets Manager through a private endpoint. On the hub, the mTLS private key stays on the hub; the Identity Provider keys it caches are public keys.
@@ -35,7 +35,7 @@ flowchart TB
       cloudSync["Cloud Sync Agent<br/>[MQTT client, queue + reconnect sync]"]
       localStore[("Local State Store<br/>[Embedded DB, SQLite]")]
       localAutomation["Local Automation Engine<br/>[Cached schedules and rules]"]
-      localApi["Local Control API<br/>[HTTPS/WSS on the LAN, mDNS discovery]"]
+      localApi["Local Control API<br/>[HTTPS/WSS<br/>on the LAN,<br/>mDNS<br/>discovery]"]
     end
     devices["Smart Devices (Lights, Thermostats, Switches)<br/>[Zigbee / Z-Wave / Thread-Matter / Wi-Fi]"]
     homeRouter["Home Router / Firewall<br/>[NAT, no inbound ports]"]
@@ -111,7 +111,7 @@ flowchart TB
   k8sCluster -.->|"services: OTLP over TLS<br/>(metrics, logs, traces)"| observability
   notification -->|"HTTPS 443 via NAT egress<br/>(APNs / FCM)"| push
   notification -.->|"HTTPS 443 (optional)"| msgGateway
-  mobile -.->|"Offline fallback, phone on the home LAN (Wi-Fi):<br/>HTTPS / WSS with TLS to the hub, found by mDNS,<br/>JWT checked against cached Identity Provider keys"| localApi
+  mobile -.->|"Offline fallback, same phone joined to the home Wi-Fi:<br/>starts inside the Home LAN, never passes the Home Router;<br/>HTTPS / WSS with TLS to the hub, found by mDNS,<br/>JWT checked against cached Identity Provider keys"| localApi
 
 
   localApi <-->|"Local IPC: commands and rule updates<br/>from the cloud, state changes to it"| cloudSync
