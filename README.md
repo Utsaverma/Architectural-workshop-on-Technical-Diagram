@@ -18,7 +18,27 @@ Each view has a Mermaid source, an SVG render stamped with the source's hash, an
 
 Every source also satisfies GEN-01..GEN-07 and GEN-09, and the C1 and C2 sources list the FC capabilities they show; the `%% Satisfies:` line of each source has its full list.
 
-The bonus material (the v2 views and the AI & MCP notes) is not part of the core package yet. Its links are added here when it exists.
+## Bonus deliverables
+
+The bonus (`assignment.md` §5.7, AI-01..AI-05, DEL-03): an AI- and MCP-assisted review of the core views and an evolved v2 architecture for **offline local fallback** (decision D-05). The v2 views sit beside the v1 views, which they leave unchanged.
+
+| # | View (v2) | Source | Render | Preview | Satisfies |
+|---|---|---|---|---|---|
+| 6 | C2 Container v2: offline local fallback | [`c2-container.mmd`](diagrams/v2/c2-container.mmd) | [`c2-container.svg`](rendered/v2/c2-container.svg) | [`c2-container.md`](docs/views/v2/c2-container.md) | AI-03, C2-01..C2-09, FC-01..FC-05 |
+| 7 | Sequence v2: switch ON a smart light, with offline local fallback | [`seq-switch-on-light.mmd`](diagrams/v2/seq-switch-on-light.mmd) | [`seq-switch-on-light.svg`](rendered/v2/seq-switch-on-light.svg) | [`seq-switch-on-light.md`](docs/views/v2/seq-switch-on-light.md) | AI-03, SEQ-01..SEQ-07 |
+| 8 | Deployment v2: offline local fallback on the Home LAN | [`deployment.mmd`](diagrams/v2/deployment.mmd) | [`deployment.svg`](rendered/v2/deployment.svg) | [`deployment.md`](docs/views/v2/deployment.md) | AI-03, DEP-01..DEP-08 |
+
+Each v2 source also satisfies GEN-01..GEN-07 and GEN-09 (its `%% Satisfies:` line has the full list). C1 and C3 have no v2: the offline fallback changes neither (the notes give the reasons).
+
+| Document | Contents |
+|---|---|
+| [`docs/ai-mcp-notes.md`](docs/ai-mcp-notes.md) | the AI & MCP notes (DEL-03): prompts used, AI-generated improvements, MCP setup/configuration, tools explored and limitations encountered, plus the AI review findings table AIR-01..AIR-15 with the human's decisions (AI-02, AI-05) and the v1 → v2 before/after summary with the changed elements (AI-03) |
+| [`.mcp.json`](.mcp.json) | the project-scoped MCP server configuration (a local Mermaid MCP server at a pinned version, no secrets) |
+| [`docs/evidence/TASK-07-mcp-tool-calls.md`](docs/evidence/TASK-07-mcp-tool-calls.md) | the MCP tool calls on the five core sources: times, input hashes, results and transcript excerpts (AI-01, AI-04) |
+| [`docs/evidence/TASK-07-mcp-generate-c1-context.svg`](docs/evidence/TASK-07-mcp-generate-c1-context.svg) | one SVG returned by the MCP tool, kept as evidence (not a project render) |
+| [`docs/evidence/TASK-07-mcp-server-registry.txt`](docs/evidence/TASK-07-mcp-server-registry.txt) | the MCP servers' registry metadata and the versions `npx` resolved |
+| [`docs/evidence/TASK-07-ai-review.md`](docs/evidence/TASK-07-ai-review.md) | the AI review's prompt, method and input hashes (AI-02) |
+| [`docs/evidence/TASK-07-t036-fixes.md`](docs/evidence/TASK-07-t036-fixes.md) | the check-first red and green runs of the accepted review fixes |
 
 ## Specification
 
@@ -43,7 +63,9 @@ The bonus material (the v2 views and the AI & MCP notes) is not part of the core
 | `rendered/` | SVG renders that mirror the `diagrams/` paths, each stamped with its source hash |
 | `docs/architecture.md` | the overview: every view in C1 → C2 → C3 → Sequence → Deployment order, plus the key decisions |
 | `docs/views/` | one preview page per source (narrative, image, Mermaid block), mirroring `diagrams/` |
+| `docs/ai-mcp-notes.md` | the AI & MCP notes (bonus, DEL-03) |
 | `docs/evidence/` | bonus evidence (TASK-07) |
+| `.mcp.json` | the project-scoped MCP server configuration (bonus, TASK-07) |
 | `scripts/` | `verify.py` (the gate) and `render.py` (render and stamp) |
 | `tests/` | check-first acceptance checks (`unittest`) and the shared parser `tests/helpers.py` |
 | `specs/001-smart-home-architecture/` | spec, plan, research, data model (element catalogue), contracts, quickstart, tasks |
@@ -98,7 +120,13 @@ Check that the core package is complete ([quickstart](specs/001-smart-home-archi
 python3 scripts/verify.py --complete
 ```
 
+Check that the bonus is complete as well (the same Scenario 4). This adds the v2 views and the five DEL-03 sections of the AI & MCP notes:
+
+```bash
+python3 scripts/verify.py --complete --bonus
+```
+
 Authoring notes:
 
-- Every source carries a `%% Satisfies: <IDs>` line within its first 10 lines: on line 1, or straight after the YAML front matter when the view uses front matter (the flowcharts). Its element names and aliases come from the catalogue in [`data-model.md`](specs/001-smart-home-architecture/data-model.md) §1.
+- Every source carries a `%% Satisfies: <IDs>` line within its first 10 lines: on line 1, or straight after the YAML front matter when the view uses front matter (the flowcharts for their title, the C4 views and the sequences for layout config). Its element names and aliases come from the catalogue in [`data-model.md`](specs/001-smart-home-architecture/data-model.md) §1.
 - Mermaid reads YAML front matter only when `---` is the very first line. In the TASK-01 smoke test, a flowchart with a `%%` line placed before its front matter failed to render (`mmdc` exit 1, parse error on line 1), and the same flowchart with the `%%` line after the front matter rendered. The gate's G-1 check looks for the `%% Satisfies:` line in the first 10 lines, its tests group fails a source whose line is anywhere but line 1 or straight after the front matter (`tests/test_consistency.py`), and its render check fails a source whose front matter is not on line 1.
