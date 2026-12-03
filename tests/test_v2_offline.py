@@ -41,12 +41,17 @@ happy-path pushes. It also checks US6 scenario 1 ("through the hub") in the sequ
 V2HubProbeTest checks, on the v2 Container and Deployment views, US6 scenario 1 (a client
 reaches the devices through the hub), and the local automation and the reconnect sync of the
 US6 goal and independent test.
+
+Review regressions (TASK-08 #8). V2ReviewFixTest guards the fixes for FND-08-01..06 and for
+the C2 label findings of the diagram-render-check review aid that are new in v2. The render
+checks read the committed SVG with the estimates of test_c2_container (FND-02-04).
 """
 from __future__ import annotations
 
 import re
 import types
 import unittest
+import xml.etree.ElementTree as ET
 
 from tests import helpers
 from tests import test_c2_container as c2
@@ -709,6 +714,288 @@ class V2HubProbeTest(unittest.TestCase):
                 ok = [x for x in links if "cloudSync" in x[:2] or (HUB[0] in x[:2] and agent in x[2])]
                 self.assertTrue(ok, "US6: no link between mqttBroker and cloudSync, or between "
                                 "mqttBroker and the hub that names the %s" % agent)
+
+
+# =========================================================================== review (TASK-08 #8)
+# Regressions for the review findings FND-08-01..06 (fix decision: the human, chat, 2026-12-03,
+# log 20261203T105228Z-human-TASK-08-triage-2), and for the C2 label findings of the
+# diagram-render-check review aid that are new in v2. Each test names the finding it guards.
+C2_RENDER_V1 = "rendered/c4/c2-container.svg"
+C2_SOURCE_V1 = "diagrams/c4/c2-container.mmd"
+EDGE_THROUGH_INSET = 4.0  # px a shape box shrinks by before a line counts as crossing it
+# the diagram-render-check label rules (its TOL table), applied to this module's estimated boxes
+LABEL_FAR = 60.0  # a label line further than this from its own line is detached
+LABEL_NEAR = 12.0  # ...and one further than this reads as another line's label when...
+LABEL_MARGIN = 4.0  # ...another line is more than this much nearer
+RULE_UPDATES = re.compile(r"(?i)\brule updates?\b|\brules\b")
+# FND-08-04: the hops rule updates take from their owner to the hub's Local Automation Engine
+RULE_UPDATE_HOPS = (("automation", "deviceControl"), ("deviceControl", "mqttBroker"),
+                    ("mqttBroker", "hub"), ("cloudSync", "localApi"), ("localApi", "localAutomation"))
+_SVG_G = c2.SVG_NS + "g"
+
+
+def _translate(transform):
+    m = re.search(r"translate\(\s*(-?[\d.e]+)[ ,]+(-?[\d.e]+)\s*\)", transform or "")
+    return (float(m.group(1)), float(m.group(2))) if m else (0.0, 0.0)
+
+
+def _path_box(d):
+    """Bounding box of an SVG path made of M/L/H/V/A/Z commands (absolute or relative), as the
+    pinned renderer draws database and queue shapes. An arc adds the box of its ellipse around
+    the chord's midpoint: in those shapes every arc runs over a full diameter."""
+    tokens = re.findall(r"[MmLlHhVvAaZz]|-?(?:\d+\.?\d*|\.\d+)(?:e-?\d+)?", d)
+    xs, ys, x, y, start, cmd, i = [], [], 0.0, 0.0, (0.0, 0.0), None, 0
+    sizes = {"m": 2, "l": 2, "h": 1, "v": 1, "a": 7, "z": 0}
+    while i < len(tokens):
+        if re.match(r"[A-Za-z]", tokens[i]):
+            cmd, i = tokens[i], i + 1
+            if cmd in "Zz":
+                x, y = start
+                continue
+        n = sizes[cmd.lower()]
+        args, i = [float(t) for t in tokens[i:i + n]], i + n
+        rel = cmd.islower()
+        if cmd in "Mm":
+            x, y = (x + args[0], y + args[1]) if rel else (args[0], args[1])
+            start = (x, y)
+        elif cmd in "Ll":
+            x, y = (x + args[0], y + args[1]) if rel else (args[0], args[1])
+        elif cmd in "Hh":
+            x = x + args[0] if rel else args[0]
+        elif cmd in "Vv":
+            y = y + args[0] if rel else args[0]
+        else:
+            nx, ny = (x + args[5], y + args[6]) if rel else (args[5], args[6])
+            mx, my = (x + nx) / 2, (y + ny) / 2
+            xs += [mx - args[0], mx + args[0]]
+            ys += [my - args[1], my + args[1]]
+            x, y = nx, ny
+        xs.append(x)
+        ys.append(y)
+    return (min(xs), min(ys), max(xs), max(ys)) if xs else None
+
+
+def _render_shapes(svg_text):
+    """{alias: (x0, y0, x1, y1)} of the shapes in a C4 render. The pinned renderer draws each
+    shape as <g transform="translate(x, y)"> around <g class="node c4-shape ..."
+    id="my-svg-<alias>">, whose first sized <rect> (or outer <path>) is the shape."""
+    root = ET.fromstring(svg_text)
+    out = {}
+    for parent in root.iter():
+        for g in parent:
+            ident = g.get("id") or ""
+            if g.tag != _SVG_G or "c4-shape" not in (g.get("class") or "") \
+                    or not ident.startswith("my-svg-"):
+                continue
+            tx, ty = _translate(parent.get("transform"))
+            box = None
+            for el in g.iter():
+                tag = el.tag.replace(c2.SVG_NS, "")
+                if tag == "rect" and el.get("width"):
+                    x, y = float(el.get("x") or 0), float(el.get("y") or 0)
+                    box = (x, y, x + float(el.get("width")), y + float(el.get("height")))
+                    break
+                if tag == "path" and "outer-path" in (el.get("class") or ""):
+                    b = _path_box(el.get("d"))
+                    px, py = _translate(el.get("transform"))
+                    box = (b[0] + px, b[1] + py, b[2] + px, b[3] + py)
+                    break
+            if box is not None:
+                out[ident[len("my-svg-"):]] = (box[0] + tx, box[1] + ty, box[2] + tx, box[3] + ty)
+    return out
+
+
+def _crossings(d, svg_text):
+    """[(rel, alias, top_to_bottom)]: every relationship line that passes through a shape other
+    than its own ends (the shape shrunk by EDGE_THROUGH_INSET, so a touch at an end does not
+    count). top_to_bottom: the line spans the shape's full height (within the inset and one
+    sampling step)."""
+    shapes = _render_shapes(svg_text)
+    drawn = c2._render_relationships(svg_text)
+    out = []
+    for rel, (pts, _) in zip(d.rels, drawn):
+        step = max(abs(b[1] - a[1]) for a, b in zip(pts, pts[1:])) + 1.0  # sampling, in y
+        ends = {rel.source, rel.target}
+        for alias, (x0, y0, x1, y1) in sorted(shapes.items()):
+            if alias in ends or ends & set(d.ancestors(alias)):
+                continue
+            box = (x0 + EDGE_THROUGH_INSET, y0 + EDGE_THROUGH_INSET,
+                   x1 - EDGE_THROUGH_INSET, y1 - EDGE_THROUGH_INSET)
+            inside = [(x, y) for x, y in pts if box[0] <= x <= box[2] and box[1] <= y <= box[3]]
+            if inside:
+                full = min(y for _, y in inside) - box[1] <= step \
+                    and box[3] - max(y for _, y in inside) <= step
+                out.append((rel, alias, full))
+    return out
+
+
+def _label_flags(d, svg_text):
+    """{(source, target, text)}: relationship label lines that the diagram-render-check label
+    rules flag, measured on this module's estimated text boxes: further than LABEL_FAR from
+    their own line, or further than LABEL_NEAR from it with another line more than LABEL_MARGIN
+    nearer."""
+    drawn = c2._render_relationships(svg_text)
+    flags = set()
+    for i, (rel, (pts, texts)) in enumerate(zip(d.rels, drawn)):
+        for text, box in texts:
+            if not text.strip():
+                continue
+            own = c2._gap(pts, box)
+            other = min(c2._gap(p, box) for j, (p, _) in enumerate(drawn) if j != i)
+            if own > LABEL_FAR or (own > LABEL_NEAR and other + LABEL_MARGIN < own):
+                flags.add((rel.source, rel.target, text.strip()))
+    return flags
+
+
+def _subsection(text, heading):
+    """The lines of a '### <heading>' subsection, up to the next heading."""
+    out, inside = [], False
+    for line in text.splitlines():
+        if re.match(r"^#{1,6}\s", line):
+            inside = re.match(r"^###\s+%s\s*$" % re.escape(heading), line) is not None
+            continue
+        if inside:
+            out.append(line)
+    return "\n".join(out)
+
+
+def _paragraphs_naming(text, name):
+    """The paragraphs or bullets of `text` that name `name`."""
+    parts = re.split(r"\n\s*\n|\n(?=\s*[-*]\s)", text)
+    return [p for p in parts if name in p]
+
+
+class V2ReviewFixTest(unittest.TestCase):
+    """Regressions for the TASK-08 review findings (FND-08-01..06) and for the C2 label
+    findings of the render check that are new in v2."""
+
+    def load(self, path):
+        d = _load(path)
+        if d is None:
+            self.fail("%s does not exist" % path)
+        return d
+
+    def read(self, path):
+        p = helpers.ROOT / path
+        self.assertTrue(p.is_file(), "%s does not exist" % path)
+        return p.read_text(encoding="utf-8")
+
+    def test_fnd_08_01_the_texts_describe_every_box_a_line_crosses(self):
+        """FND-08-01: in the C2 render, every shape a relationship line runs through (other than
+        its own ends) is named in the preview's '## Source' section and in the summary's 'Open
+        points'; a line that crosses the box from top to bottom is described so, not as a
+        corner clip."""
+        d = self.load(C2_SOURCE)
+        names = {e.alias: e.name for e in _catalogue()}
+        crossings = _crossings(d, self.read(C2_RENDER))
+        texts = {
+            C2_PREVIEW: c2._section_prose(self.read(C2_PREVIEW), "Source"),
+            NOTES + " Open points": _subsection(c2._section_prose(self.read(NOTES), SUMMARY_HEADING),
+                                                "Open points"),
+        }
+        for rel, alias, full in crossings:
+            name = names.get(alias, alias)
+            for where, text in texts.items():
+                with self.subTest(rel="%s -> %s" % (rel.source, rel.target), box=alias, where=where):
+                    said = _paragraphs_naming(text, name)
+                    self.assertTrue(said, "%s does not say the %s -> %s line crosses the %s box"
+                                    % (where, rel.source, rel.target, name))
+                    if full:
+                        self.assertTrue(any(re.search(r"(?i)top to bottom", p) for p in said),
+                                        "the line crosses the %s box from top to bottom; %s must say so"
+                                        % (name, where))
+                        self.assertFalse(any(re.search(r"(?i)\bcorner\b", p) for p in said),
+                                         "%s calls the full crossing of the %s box a corner clip"
+                                         % (where, name))
+
+    def test_fnd_08_02_hub_devices_label_clears_its_own_curve(self):
+        """FND-08-02: the label and technology of hub -> devices lie clear of that curve (by at
+        least 3 px, estimated boxes) and stay within MAX_LABEL_GAP of it."""
+        d = self.load(C2_SOURCE)
+        drawn = c2._render_relationships(self.read(C2_RENDER))
+        found = False
+        for rel, (pts, texts) in zip(d.rels, drawn):
+            if (rel.source, rel.target) != ("hub", "devices"):
+                continue
+            found = True
+            for text, box in texts:
+                if not text.strip():
+                    continue
+                with self.subTest(text=text):
+                    gap = c2._gap(pts, box)
+                    self.assertGreaterEqual(gap, 3.0, "the hub -> devices curve runs through %r" % text)
+                    self.assertLessEqual(gap, c2.MAX_LABEL_GAP)
+        self.assertTrue(found, "no hub -> devices relationship")
+
+    def test_render_check_v2_adds_no_detached_or_ambiguous_label(self):
+        """Render check, C2 F01/F02/F04/F05 (new in v2): no relationship label line in the v2
+        render is detached from its own line or nearer another line, beyond the ones the v1
+        render already has (those are TASK-09 T046's)."""
+        v1 = _label_flags(self.load(C2_SOURCE_V1), self.read(C2_RENDER_V1))
+        v2 = _label_flags(self.load(C2_SOURCE), self.read(C2_RENDER))
+        self.assertEqual(sorted(v2 - v1), [], "label lines detached from, or nearer another line "
+                         "than, their own line")
+
+    def test_fnd_08_03_sequence_ties_the_hub_components_to_the_hub(self):
+        """FND-08-03: before the alt block, a note (or the box) says that the Cloud Sync Agent
+        and the Local Control API run on the Smart Home Hub, so the hub lifeline and the two
+        component lifelines read as one device; in the 'cloud unreachable' branch the Local
+        Control API reaches the light through the hub radio."""
+        d = self.load(SEQ_SOURCE)
+        index = helpers.catalogue_index(_catalogue())
+        wanted = [index[a].name for a in (HUB[0],) + SEQ_LOCAL]
+        first_alt = min(b.line for b in d.blocks if b.kind == "alt")
+        texts = [n.text for n in d.notes if n.line < first_alt]
+        texts += [p.box for p in d.participants if p.alias in (HUB[0],) + SEQ_LOCAL and p.box]
+        self.assertTrue(any(all(w in t for w in wanted) for t in texts),
+                        "no note before the alt block (or box label) names %s together" % ", ".join(wanted))
+        keys = [(idx, kw, label) for idx, blk in enumerate(d.blocks) if blk.kind == "alt"
+                for kw, label in blk.branches if CLOUD_UNREACHABLE.search(label)]
+        self.assertTrue(keys, "V-b: no alt branch label contains 'cloud unreachable'")
+        to_light = [m for k in keys for m in seq.branch_messages(d, k)
+                    if (m.source, m.target) == ("localApi", "light")]
+        self.assertTrue(to_light, "no localApi -> light message in the 'cloud unreachable' branch")
+        self.assertTrue(all(re.search(r"(?i)\bhub radio\b", m.text) for m in to_light),
+                        "the LAN branch must say the Local Control API drives the hub radio")
+
+    def test_fnd_08_04_rule_updates_are_named_on_every_hop(self):
+        """FND-08-04 (design choice 'Rule updates ... are named in labels'): every relationship
+        on the way from the Automation & Scheduling Engine to the Local Automation Engine names
+        rule updates."""
+        d = self.load(C2_SOURCE)
+        for tail, head in RULE_UPDATE_HOPS:
+            with self.subTest(hop="%s -> %s" % (tail, head)):
+                rels = [r for r in d.rels if (tail, head) in r.directed_pairs]
+                self.assertTrue(rels, "no %s -> %s relationship" % (tail, head))
+                self.assertTrue(any(RULE_UPDATES.search(r.label) for r in rels),
+                                "%s -> %s does not name rule updates: %r"
+                                % (tail, head, [r.label for r in rels]))
+
+    def test_fnd_08_05_lan_edge_starts_inside_the_home_lan(self):
+        """FND-08-05: the deployment's mobile -> localApi edge, drawn from the Internet zone,
+        says the phone is on the home LAN and does not pass the Home Router; the preview's
+        'Trust boundaries' bullet says the drawn zone crossing is notation only."""
+        d = self.load(DEP_SOURCE)
+        edges = d_edges(d, "mobile", "localApi")
+        self.assertTrue(edges, "V-c: no mobile -> localApi edge")
+        for e in edges:
+            with self.subTest(line=e.line):
+                self.assertRegex(e.label, r"(?i)\bhome LAN\b")
+                self.assertRegex(e.label, r"(?i)\b(never|not|no)\b[^.;:]*\bHome Router\b")
+        bullets = [b for b in c2._narrative_bullets(self.read(DEP_PREVIEW))
+                   if re.match(r"^[-*]\s+\*\*Trust boundaries\*\*", b)]
+        self.assertTrue(bullets, "the preview has no 'Trust boundaries' bullet")
+        self.assertRegex(bullets[0], r"(?i)\bnotation\b",
+                         "the 'Trust boundaries' bullet must say the zone crossing is notation only")
+
+    def test_fnd_08_06_open_points_cover_hub_authorization_and_revocation(self):
+        """FND-08-06: the summary's 'Open points' keep open what the hub authorizes against and
+        how a member removed in the cloud loses LAN control while the hub is offline."""
+        points = _subsection(c2._section_prose(self.read(NOTES), SUMMARY_HEADING), "Open points")
+        bullets = [p for p in re.split(r"\n(?=\s*[-*]\s)", points) if p.strip()]
+        self.assertTrue(any(re.search(r"(?i)authoriz", b) and re.search(r"(?i)revo(ke|cation|ked)|removed", b)
+                            for b in bullets),
+                        "no Open point on the hub's authorization data and revocation while offline")
 
 
 if __name__ == "__main__":
