@@ -41,7 +41,7 @@ C4Component
   Rel(dispatcher, mqttBroker, "5. Publish {commandId, correlation ID} to<br/>homes/{homeId}/devices/{deviceId}/commands<br/>", "MQTT/TLS, QoS 1, expiry = ack timeout")
   Rel(mqttBroker, responseConsumer, "6. State report {commandId} on<br/>homes/{homeId}/devices/{deviceId}/state<br/>", "MQTT/TLS subscription")
   Rel(responseConsumer, tracker, "7. Ack: ACKED, or<br/>FAILED on device error<br/>", "in-process call")
-  Rel(timeoutHandler, tracker, "No ack: retry,<br/>then TIMED_OUT<br/>", "scheduled call")
+  Rel(timeoutHandler, tracker, "Unsent: re-send;<br/>no ack: retry,<br/>then TIMED_OUT<br/><br/>", "scheduled call")
   Rel(tracker, eventPublisher, "8. Terminal state", "in-process call")
   Rel(eventPublisher, eventBus, "9. DeviceCommandAcknowledged or<br/>DeviceCommandFailed {commandId}<br/>", "Kafka/AMQP")
 
@@ -58,7 +58,7 @@ C4Component
   UpdateRelStyle(dispatcher, mqttBroker, $offsetX="-273", $offsetY="-90")
   UpdateRelStyle(mqttBroker, responseConsumer, $offsetX="-46", $offsetY="-58")
   UpdateRelStyle(responseConsumer, tracker, $offsetX="-78", $offsetY="-23")
-  UpdateRelStyle(timeoutHandler, tracker, $offsetX="-50", $offsetY="25")
+  UpdateRelStyle(timeoutHandler, tracker, $offsetX="-50", $offsetY="37")
   UpdateRelStyle(tracker, eventPublisher, $offsetX="6", $offsetY="-27")
   UpdateRelStyle(eventPublisher, eventBus, $offsetX="21", $offsetY="98")
 
