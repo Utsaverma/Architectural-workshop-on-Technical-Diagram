@@ -66,8 +66,10 @@ EVIDENCE_DIR = "docs/evidence"
 # LABEL_CHAR_WIDTH), so a label line of gap / 6.5 characters or fewer stays clear of both boxes.
 LABEL_CHAR_WIDTH = 6.5
 DEFAULT_SHAPE_MARGIN = 50  # the renderer's default when the front matter does not set it
-# A commit id as these files cite it: 7 to 40 lower-case hex digits with a letter and a digit
-# (so plain numbers and words like 'defaced' are not read as ids).
+# A commit id as these files cite it: 7 to 40 lower-case hex digits, either in backticks of
+# their own (`2339363`: an id can be all digits) or, anywhere else, with a letter and a digit (so
+# plain numbers, such as the timestamps in the MCP transcript, and words like 'defaced' are not
+# read as ids). An all-digit id inside a longer code span is not found.
 _HEX_TOKEN = re.compile(r"\b[0-9a-f]{7,40}\b")
 # The plan's map of rebased ids: a table whose header has 'Current id' and 'Earlier ids'.
 MAP_CURRENT, MAP_EARLIER = "current id", "earlier ids"
@@ -209,8 +211,10 @@ def commit_ids(text):
     """[(line number, token)] of the commit-id tokens in text."""
     out = []
     for no, line in enumerate(text.splitlines(), 1):
-        for tok in _HEX_TOKEN.findall(line):
-            if re.search(r"[a-f]", tok) and re.search(r"\d", tok):
+        for m in _HEX_TOKEN.finditer(line):
+            tok = m.group(0)
+            ticked = line[m.start() - 1:m.start()] == "`" and line[m.end():m.end() + 1] == "`"
+            if ticked or (re.search(r"[a-f]", tok) and re.search(r"\d", tok)):
                 out.append((no, tok))
     return out
 
