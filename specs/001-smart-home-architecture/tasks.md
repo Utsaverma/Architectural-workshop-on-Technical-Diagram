@@ -165,15 +165,15 @@ description: "Task list for the Smart Home Automation Architecture Package"
 
 ### Tests for User Story 6 ⚠️
 
-- [ ] T037 [US6] Write `tests/test_v2_offline.py` for contracts §6 (V-a..V-d); confirm red
+- [X] T037 [US6] Write `tests/test_v2_offline.py` for contracts §6 (V-a..V-d); confirm red
 
 ### Implementation for User Story 6
 
-- [ ] T038 [P] [US6] Author `diagrams/v2/c2-container.mmd` (the v1 Container view plus a hub boundary with the data-model §1.5 elements and a LAN path)
-- [ ] T039 [P] [US6] Author `diagrams/v2/seq-switch-on-light.mmd` (a "cloud unreachable" `alt` with local control, then the reconnect sync)
-- [ ] T040 [P] [US6] Author `diagrams/v2/deployment.mmd` (the hub-local runtime inside `homeLan`, and a LAN edge from `mobile` to `localApi`)
-- [ ] T041 [US6] Render the three v2 sources to `rendered/v2/*.svg` and write `docs/views/v2/c2-container.md`, `docs/views/v2/seq-switch-on-light.md` and `docs/views/v2/deployment.md`
-- [ ] T042 [US6] Write the before/after summary (changed elements, affected views, prompts used) in `docs/ai-mcp-notes.md` → "Architecture evolution"
+- [X] T038 [P] [US6] Author `diagrams/v2/c2-container.mmd` (the v1 Container view plus a hub boundary with the data-model §1.5 elements and a LAN path)
+- [X] T039 [P] [US6] Author `diagrams/v2/seq-switch-on-light.mmd` (a "cloud unreachable" `alt` with local control, then the reconnect sync)
+- [X] T040 [P] [US6] Author `diagrams/v2/deployment.mmd` (the hub-local runtime inside `homeLan`, and a LAN edge from `mobile` to `localApi`)
+- [X] T041 [US6] Render the three v2 sources to `rendered/v2/*.svg` and write `docs/views/v2/c2-container.md`, `docs/views/v2/seq-switch-on-light.md` and `docs/views/v2/deployment.md`
+- [X] T042 [US6] Write the before/after summary (changed elements, affected views, prompts used) in `docs/ai-mcp-notes.md` → "Architecture evolution"
 
 ---
 
