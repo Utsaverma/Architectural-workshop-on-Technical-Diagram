@@ -11,10 +11,10 @@ Compare with the [v1 sequence](../sequence/seq-switch-on-light.md). Changed elem
 ## Narrative
 
 - **Cloud reachable (the v1 path)**: the API Gateway validates the JWT; the Device Control Service authorizes and validates the command, records it and accepts it with `202 Accepted` and its commandId (pending). The light's state report confirms it, and the Realtime Gateway pushes the confirmed ON state to both the Mobile App and the Web App. If the hub is offline to the cloud, the command ends TIMED_OUT and both apps are told it failed.
-- **Cloud unreachable (AI-03)**: the Mobile App gets no answer from the cloud, finds the hub on the home LAN by mDNS and sends the command to the Local Control API over HTTPS with its cached JWT. The hub checks the token with cached Identity Provider keys, authorizes the user for the home, switches the light over Zigbee and answers `200 OK` with the confirmed state. No cloud participant takes part.
+- **Cloud unreachable (AI-03)**: the Mobile App gets no answer from the cloud, finds the hub on the home LAN by mDNS and sends the command to the Local Control API over HTTPS with its cached JWT. The hub checks the token with cached Identity Provider keys, authorizes the user for the home, switches the light through the hub radio (Zigbee) and answers `200 OK` with the confirmed state. No cloud participant takes part.
 - **Resync**: when the cloud link is back, the Cloud Sync Agent reconnects and publishes the queued state on the device's state topic. The Device State Service updates the shadow, and the Web App, which needs the cloud, catches up through the Realtime Gateway. The reported state is what the device did (device-authoritative); cloud commands sent during the outage expired, as in v1.
 - **One client connected**: a client that was disconnected sees the current state when it reconnects, on either path.
-- **Participants**: only two hub components take part (the Local Control API and the Cloud Sync Agent, as `data-model.md` §1.5 lists for this view); the Smart Home Hub lifeline stands for the hub's MQTT session and radio. The v1 optional notification step (SEQ-08, COULD) and its two participants are left out, to stay within 15 participants.
+- **Participants**: only two hub components take part (the Local Control API and the Cloud Sync Agent, as `data-model.md` §1.5 lists for this view). A note at the top says both run on the Smart Home Hub, and that in the cloud path the Smart Home Hub lifeline stands for the whole hub: its MQTT session (the Cloud Sync Agent's), its command path (the Local Control API) and its radio. The v1 optional notification step (SEQ-08, COULD) and its two participants are left out, to stay within 15 participants.
 
 ## Source
 
@@ -47,6 +47,7 @@ sequenceDiagram
     end
 
     Note over mobile,realtime: Same user signed in on both apps,<br/>each with a WSS connection open
+    Note over cloudSync,localApi: Cloud Sync Agent and Local Control API<br/>run on the Smart Home Hub. In the cloud path,<br/>the Smart Home Hub lifeline stands for the whole hub:<br/>its MQTT session, its command path and its radio.
     owner->>mobile: Tap Switch ON<br/>for the light
 
     alt Cloud reachable: the v1 cloud path
@@ -71,7 +72,7 @@ sequenceDiagram
             deviceControl->>coreDb: Update status:<br/>ACKED (SQL)
             deviceControl-)eventBus: Publish DeviceCommandAcknowledged<br/>{commandId, homeId, deviceId}<br/>(Kafka / RabbitMQ / NATS)
             mqttBroker-)deviceState: State report {deviceId, state: ON,<br/>commandId} (MQTT subscription)
-            deviceState-)eventBus: Shadow updated, publish DeviceStateChanged<br/>{homeId, deviceId, state: ON, commandId}<br/>(Kafka / RabbitMQ / NATS)
+            deviceState-)eventBus: Shadow updated, publish<br/>DeviceStateChanged {homeId,<br/>deviceId, state: ON, commandId}<br/>(Kafka / RabbitMQ / NATS)
             eventBus-)realtime: DeviceStateChanged {homeId, deviceId,<br/>state: ON, commandId} (Kafka / RabbitMQ / NATS)
             par Fan-out to every connected client of the home
                 realtime-)mobile: WSS push device.state<br/>{deviceId, state: ON, commandId}
@@ -98,19 +99,19 @@ sequenceDiagram
         Note over mobile,web: No answer from the cloud.<br/>Hub found by mDNS.
         mobile->>localApi: HTTPS POST command {deviceId, state: ON} on the home LAN<br/>(TLS to the hub) with the cached JWT bearer token<br/>and idempotency key
         localApi->>localApi: Validate JWT (cached IdP keys), authorize for homeId
-        localApi-)light: Turn ON<br/>(Zigbee On/Off)
-        light-)localApi: Report on/off = ON<br/>(Zigbee)
+        localApi-)light: Turn ON through the hub radio<br/>(Zigbee On/Off)
+        light-)localApi: Report on/off = ON<br/>(Zigbee, hub radio)
         localApi-->>mobile: 200 OK {deviceId, state: ON}<br/>(HTTPS on the LAN)
-        Note over mobile: Light shown ON,<br/>confirmed by the hub
+        Note over mobile: Light shown ON,<br/>confirmed<br/>by the hub
         Note over cloudSync,localApi: Local Control API hands the new state to the Cloud<br/>Sync Agent, which queues it in the Local State Store
-        Note over web: Needs the cloud:<br/>waits for the resync
+        Note over web: Needs the cloud:<br/>waits for<br/>the resync
     end
 
     opt Cloud link back after an outage: the hub reconnects and replays its queue
-        cloudSync-)mqttBroker: MQTT PUBLISH homes/{homeId}/devices/{deviceId}/state<br/>{deviceId, state: ON} (QoS 1, TLS, queued state)
+        cloudSync-)mqttBroker: MQTT PUBLISH homes/{homeId}/<br/>devices/{deviceId}/state<br/>{deviceId, state: ON}<br/>(QoS 1, TLS, queued state)
         Note over deviceState,cloudSync: Device-authoritative: the hub reports what the<br/>device did, cloud commands from the outage expired
         mqttBroker-)deviceState: State report {deviceId, state: ON}<br/>(MQTT subscription)
-        deviceState-)eventBus: Shadow updated, publish DeviceStateChanged<br/>{homeId, deviceId, state: ON}<br/>(Kafka / RabbitMQ / NATS)
+        deviceState-)eventBus: Shadow updated, publish<br/>DeviceStateChanged<br/>{homeId, deviceId, state: ON}<br/>(Kafka / RabbitMQ / NATS)
         eventBus-)realtime: DeviceStateChanged {homeId, deviceId,<br/>state: ON} (Kafka / RabbitMQ / NATS)
         par Catch-up for every connected client of the home
             realtime-)mobile: WSS push device.state<br/>{deviceId, state: ON}
