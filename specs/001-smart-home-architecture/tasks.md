@@ -181,10 +181,10 @@ description: "Task list for the Smart Home Automation Architecture Package"
 
 **Purpose**: Bonus notes, final index, layout polish of the rendered views, full Definition of Done
 
-- [ ] T043 Complete `docs/ai-mcp-notes.md` with the five DEL-03 sections: prompts used (from `logs/ai-interactions.jsonl`), AI-generated improvements, MCP setup/configuration, tools explored, limitations encountered
-- [ ] T044 Update the `README.md` index with the bonus deliverables (v2 previews, AI & MCP notes, evidence)
-- [ ] T045 Run `python3 scripts/verify.py --complete --bonus`, walk every section of `assignment.md` §12, and record the real results in `plans/TASK-09-polish-final-qa.md` → Evidence
-- [ ] T046 Fix the known `diagram-render-check` findings in the v1 and v2 views by layout only (participant or note width, `<br/>` line breaks, `UpdateRelStyle` offsets, element order, layout config), changing no element, relationship, label or note wording, or narrative; re-render, update the previews, and record the findings before and after in `plans/TASK-09-polish-final-qa.md` → Evidence. Do this before T045.
+- [X] T043 Complete `docs/ai-mcp-notes.md` with the five DEL-03 sections: prompts used (from `logs/ai-interactions.jsonl`), AI-generated improvements, MCP setup/configuration, tools explored, limitations encountered
+- [X] T044 Update the `README.md` index with the bonus deliverables (v2 previews, AI & MCP notes, evidence)
+- [X] T045 Run `python3 scripts/verify.py --complete --bonus`, walk every section of `assignment.md` §12, and record the real results in `plans/TASK-09-polish-final-qa.md` → Evidence
+- [X] T046 Fix the known `diagram-render-check` findings in the v1 and v2 views by layout only (participant or note width, `<br/>` line breaks, `UpdateRelStyle` offsets, element order, layout config), changing no element, relationship, label or note wording, or narrative; re-render, update the previews, and record the findings before and after in `plans/TASK-09-polish-final-qa.md` → Evidence. Do this before T045.
 
 ---
 
