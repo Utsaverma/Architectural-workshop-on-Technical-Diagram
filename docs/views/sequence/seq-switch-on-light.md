@@ -4,11 +4,11 @@ Source: [`diagrams/sequence/seq-switch-on-light.mmd`](../../../diagrams/sequence
 
 ## Narrative
 
-- **Acceptance (steps 1-9):** the Homeowner taps Switch ON in the Mobile App, which sends the command over HTTPS with a JWT. The API Gateway validates the token. The Device Control Service authorizes the user, validates the command, stores it in Core DB as `PENDING` and answers `202 Accepted {commandId}` straight away, so the app shows the light as *pending*, not ON.
+- **Acceptance (steps 1-9):** the Homeowner taps Switch ON in the Mobile App, which sends the command over HTTPS with a JWT and an idempotency key, so a resent request does not create a second command. The API Gateway validates the token and forwards the command with the key. The Device Control Service authorizes the user, validates the command, stores it in Core DB as `PENDING` and answers `202 Accepted {commandId}` straight away, so the app shows the light as *pending*, not ON.
 - **Device round trip (steps 10-15):** the command is published over MQTT (QoS 1, TLS) on `homes/{homeId}/devices/{deviceId}/commands`, with an MQTT 5 message expiry equal to the ack timeout. The IoT MQTT Broker delivers it to the Smart Home Hub over the hub's outbound mTLS connection, and the hub turns the Smart Light on over Zigbee. The light's report goes back on the `.../state` topic.
 - **Confirmation (steps 16-23):** the broker hands the state report to the Device Control Service as the ack. It marks the command `ACKED` and publishes `DeviceCommandAcknowledged`. Then `DeviceStateChanged` follows: the Device State Service updates the shadow and publishes it on the Event Bus, and the Realtime Gateway pushes the ON state over WSS to **both** the Mobile App and the Web App (`par`), with the same `{deviceId, state: ON, commandId}`. Only the ON state confirmed by the device changes what the apps show; the `202` only means the command was accepted.
 - **Only one client connected:** the fan-out targets every connected client of the home. A client that is not connected at that moment reads the current state when it reconnects.
-- **Failure branch (`alt`/`else`, steps 26-31):** if the hub is offline, no ack arrives before the timeout. The command ends `TIMED_OUT`, `DeviceCommandFailed` is published, and both clients are told over WSS, with the `deviceId`. The queued command expires in the broker at the same timeout, so a later reconnect cannot switch the light ON. The Mobile App clears its pending state, and both apps show the light OFF with a device-unreachable error.
+- **Failure branch (`alt`/`else`, steps 26-32):** if the hub is offline, the Device State Service has already marked it offline from the broker's MQTT Last Will, and no ack arrives. When the ack deadline passes, the Device Control Service republishes the command with the same `commandId` (one retry is drawn); when the ack timer expires after the retries, the command ends `TIMED_OUT`, `DeviceCommandFailed` is published, and both clients are told over WSS, with the `deviceId`. Each queued copy expires in the broker at the ack timeout, so a later reconnect cannot switch the light ON. The Mobile App clears its pending state, and both apps show the light OFF with a device-unreachable error.
 - **Optional notification (`opt`, steps 24-25):** when the owner has notifications on, the Notification Service sends a push through APNs / FCM.
 
 ## Rendered
@@ -45,9 +45,9 @@ sequenceDiagram
 
     Note over mobile,realtime: Same user signed in on both apps,<br/>each with a WSS connection open
     owner->>mobile: Tap Switch ON<br/>for the light
-    mobile->>apiGateway: HTTPS POST command {deviceId, state: ON}<br/>with JWT bearer token
+    mobile->>apiGateway: HTTPS POST command {deviceId, state: ON}<br/>with JWT bearer token and idempotency key
     apiGateway->>apiGateway: Validate JWT (signature, expiry, audience)
-    apiGateway->>deviceControl: Forward command {userId, homeId,<br/>deviceId, state: ON} (HTTPS/REST)
+    apiGateway->>deviceControl: Forward command {userId, homeId,<br/>deviceId, state: ON,<br/>idempotency key} (HTTPS/REST)
     deviceControl->>deviceControl: Authorize: user may control deviceId in homeId
     deviceControl->>deviceControl: Validate command: on/off supported, state: ON
     deviceControl->>coreDb: Insert command {commandId, deviceId,<br/>state: ON, status: PENDING} (SQL)
@@ -79,8 +79,9 @@ sequenceDiagram
             notification-)push: Send push Light switched ON (HTTPS to APNs / FCM)
         end
     else Hub offline, so no ack before the timeout: TIMED_OUT
-        Note over mqttBroker,light: Hub offline: the queued command expires in the broker<br/>at the ack timeout, so a later reconnect cannot<br/>switch the light ON. No state report arrives.
-        deviceControl->>deviceControl: Ack timer expires, no state report for commandId
+        Note over mqttBroker,light: Hub offline: the Device State Service has marked it<br/>offline (MQTT Last Will). Each queued copy expires<br/>in the broker at the ack timeout, so a later reconnect<br/>cannot switch the light ON. No state report arrives.
+        deviceControl-)mqttBroker: Ack deadline passed: retry MQTT PUBLISH {commandId, state: ON}<br/>(same commandId and topic, QoS 1, TLS,<br/>message expiry = ack timeout)
+        deviceControl->>deviceControl: Ack timer expires after retries, no state report for commandId
         deviceControl->>coreDb: Update status:<br/>TIMED_OUT (SQL)
         deviceControl-)eventBus: Publish DeviceCommandFailed<br/>{commandId, homeId, deviceId, status: TIMED_OUT}<br/>(Kafka / RabbitMQ / NATS)
         eventBus-)realtime: DeviceCommandFailed {commandId, homeId,<br/>deviceId, status: TIMED_OUT} (Kafka / RabbitMQ / NATS)

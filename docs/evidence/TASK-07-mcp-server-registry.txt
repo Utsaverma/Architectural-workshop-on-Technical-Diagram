@@ -1,0 +1,87 @@
+# TASK-07: npm registry metadata of the MCP servers (read-only lookups)
+# maintainer contact fields are left out on purpose
+
+########################################################################
+# Part 1. The configured server: @peng-shawn/mermaid-mcp-server 0.3.0
+# chosen by the human (log 20261202T051944Z-human-TASK-07-blocker-1)
+# captured: 2026-12-02T05:30:13Z (date -u), after the server had been started by npx for T034
+########################################################################
+
+$ npm view @peng-shawn/mermaid-mcp-server@0.3.0 name version description license homepage bin dependencies dist.integrity dist.unpackedSize --json
+{
+  "name": "@peng-shawn/mermaid-mcp-server",
+  "version": "0.3.0",
+  "description": "A Model Context Protocol (MCP) server that converts Mermaid diagrams to PNG images",
+  "license": "MIT",
+  "homepage": "https://github.com/peng-shawn/mermaid-mcp-server#readme",
+  "bin": {
+    "mermaid-mcp-server": "dist/index.js"
+  },
+  "dependencies": {
+    "mermaid": "^12.2.0",
+    "puppeteer": "^25.15.0",
+    "import-meta-resolve": "^4.1.0",
+    "@modelcontextprotocol/sdk": "^1.6.1"
+  },
+  "dist.integrity": "sha512-CcJV+IcW5YSUj55wfoKFGYtjazzKHJGgxbp4j84x53uzC25BBhYeRSkRbw7k6gcILE83bBz98pUUay6R+8jH6A==",
+  "dist.unpackedSize": 34240
+}
+
+$ npm view @peng-shawn/mermaid-mcp-server time --json   (release dates, tail)
+  "0.1.1": "2025-03-06T00:14:31.927Z",
+  "0.1.2": "2025-03-06T01:03:19.270Z",
+  "0.1.4": "2025-03-13T03:51:43.582Z",
+  "0.2.0": "2025-06-21T06:03:45.210Z",
+  "0.3.0": "2026-10-22T05:46:55.794Z"
+}
+
+$ npm view @peng-shawn/mermaid-mcp-server dist-tags --json
+{
+  "latest": "0.3.0"
+}
+
+$ npm view @peng-shawn/mermaid-mcp-server@0.3.0 maintainers --json   (count only)
+1
+
+# What npx resolved on the first start (read from the npx cache's package-lock.json, 2026-12-02T05:30:20Z):
+#   @peng-shawn/mermaid-mcp-server 0.3.0, integrity sha512-CcJV+IcW5YSUj55wfoKFGYtjazzKHJGgxbp4j84x53uzC25BBhYeRSkRbw7k6gcILE83bBz98pUUay6R+8jH6A== (equals dist.integrity above)
+#   mermaid 12.4.1, puppeteer 25.19.0, puppeteer-core 25.19.0, @modelcontextprotocol/sdk 1.32.2, import-meta-resolve 4.2.0
+#   237 packages in the tree
+# For comparison, the project's package-lock.json pins @mermaid-js/mermaid-cli 12.2.0, mermaid 12.3.0, puppeteer 25.17.0.
+
+########################################################################
+# Part 2. Considered and not chosen: @rtuin/mcp-mermaid-validator 0.7.0
+# the lane's first pick at T033 (configured 2026-12-02T05:11:35Z, replaced in commit 541a1e7)
+# captured: 2026-12-02T05:11:41Z (date -u), no package downloaded or run
+########################################################################
+
+$ npm view @rtuin/mcp-mermaid-validator@0.7.0 name version description license homepage bin dependencies dist.integrity dist.unpackedSize --json
+{
+  "name": "@rtuin/mcp-mermaid-validator",
+  "version": "0.7.0",
+  "description": "An MCP server that validates mermaid diagrams",
+  "license": "MIT",
+  "homepage": "https://github.com/rtuin/mcp-mermaid-validator",
+  "bin": {
+    "mcp-mermaid-validator": "dist/main.js"
+  },
+  "dependencies": {
+    "@mermaid-js/mermaid-cli": "^11.4.2",
+    "@modelcontextprotocol/sdk": "^1.10.2",
+    "zod": "^3.24.3"
+  },
+  "dist.integrity": "sha512-5G4h16SdZ5HFLJBTpTvfvaQUurWiPEnE/0aS9naV4N7rbglSJMcSnck1G8rp3OPHvB2x/VawLt+wqCVV3a3XNw==",
+  "dist.unpackedSize": 37372
+}
+
+$ npm view @rtuin/mcp-mermaid-validator time --json   (release dates, tail)
+  "0.6.0": "2025-04-03T22:42:18.611Z",
+  "0.6.1": "2025-04-03T23:05:48.992Z",
+  "0.6.2": "2025-04-24T19:07:31.605Z",
+  "0.7.0": "2025-08-26T20:42:11.009Z"
+}
+
+$ npm view @rtuin/mcp-mermaid-validator dist-tags --json
+{
+  "latest": "0.7.0"
+}

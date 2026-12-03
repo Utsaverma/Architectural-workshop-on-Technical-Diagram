@@ -6,8 +6,8 @@ Source: [`diagrams/c4/c3-component-device-control.mmd`](../../../diagrams/c4/c3-
 
 - Purpose and scope: the one Component view zooms into the Device Control Service, chosen because it carries the command path of the "switch ON a light" sequence diagram (research R-05). It shows the service's ten components and the five containers they use. The Automation & Scheduling Engine also sends rule commands to this service over HTTPS (Container view), into the same Command API Controller; it is left out here, because the catalogue keeps it to the Container and deployment views.
 - Intake: the API Gateway forwards the command, with its idempotency key and correlation ID, to the Command API Controller. The controller looks up the device through the Device Registry Client, then (1) authorizes with the Authorization Checker and (2) validates with the Command Validator. A failed check answers 403 or 422 at once and stores no command.
-- Record and dispatch: (3) the Command Tracker records the command as PENDING with a new commandId, idempotent per client request key, through the Command Repository in Core DB, and the controller answers 202 {commandId, PENDING}. (4) The tracker hands the command to the Command Dispatcher, which (5) publishes {commandId, correlation ID} to `homes/{homeId}/devices/{deviceId}/commands` (QoS 1, message expiry = ack timeout). Once it is published, the tracker marks the command SENT and saves its ack deadline.
-- Acknowledge: (6) the hub's state report on `homes/{homeId}/devices/{deviceId}/state` reaches the Device Response Consumer, which matches it by commandId, and (7) the tracker marks the command ACKED, or FAILED on a device error. When no ack arrives by the deadline, the Timeout & Retry Handler retries with the same commandId and then marks the command TIMED_OUT.
+- Record and dispatch: (3) the Command Tracker records the command as PENDING with a new commandId, idempotent per client request key, and a dispatch deadline, through the Command Repository in Core DB, and the controller answers 202 {commandId, PENDING}. (4) The tracker hands the command to the Command Dispatcher, which (5) publishes {commandId, correlation ID} to `homes/{homeId}/devices/{deviceId}/commands` (QoS 1, message expiry = ack timeout). Once it is published, the tracker marks the command SENT and saves its ack deadline.
+- Acknowledge: (6) the hub's state report on `homes/{homeId}/devices/{deviceId}/state` reaches the Device Response Consumer, which matches it by commandId, and (7) the tracker marks the command ACKED, or FAILED on a device error. When no ack arrives by the ack deadline, the Timeout & Retry Handler retries with the same commandId and then marks the command TIMED_OUT. It also re-dispatches, through the Command Dispatcher and with the same commandId, a command still PENDING after its dispatch deadline (the service stopped before the publish); the hub ignores a commandId it has already applied, as QoS 1 can deliver duplicates anyway.
 - Publish: (8) on every terminal state the tracker calls the Domain Event Publisher, which (9) publishes one outcome event to the Event Bus: `DeviceCommandAcknowledged` (ACKED) or `DeviceCommandFailed` (FAILED, TIMED_OUT). `DeviceStateChanged` is not published here: the Device State Service publishes it from the same state report, as the Container view and the sequence diagram show.
 - State machine (data-model §4): PENDING → SENT → ACKED, FAILED or TIMED_OUT; ACKED, FAILED and TIMED_OUT are terminal. Every element outside the boundary (API Gateway, Device Registry Service, Core DB, Event Bus, IoT MQTT Broker) is the Container-view element of the same name.
 
@@ -30,20 +30,20 @@ C4Component
 
   Container(registry, "Device Registry Service", "REST service (inventory, provisioning, capabilities)", "Which devices each home has and what they can do.")
   Container(apiGateway, "API Gateway", "Managed API gateway / Kong / Envoy", "Validates the JWT and routes command calls.")
-  ContainerDb(coreDb, "Core DB", "PostgreSQL", "Device Control Service schema: commands, status, ack deadlines.")
+  ContainerDb(coreDb, "Core DB", "PostgreSQL", "Device Control Service schema: commands, status, dispatch and ack deadlines.")
   ContainerQueue(eventBus, "Event Bus", "Kafka / RabbitMQ / NATS", "Internal domain events for other services.")
-  ContainerQueue(mqttBroker, "IoT MQTT Broker", "Managed MQTT (e.g. AWS IoT Core / EMQX / HiveMQ)", "Device-facing publish/subscribe; hubs connect outbound.")
+  ContainerQueue(mqttBroker, "IoT MQTT Broker", "Managed MQTT (e.g. AWS IoT Core / EMQX / HiveMQ)", "Device-facing publish/subscribe; hubs connect outbound; each hub certificate may use only its own homes/{homeId}/ topics.")
 
   Container_Boundary(deviceControl, "Device Control Service") {
     Component(registryClient, "Device Registry Client", "HTTP client", "Reads a device's home and capabilities.")
     Component(cmdApi, "Command API Controller", "REST controller", "Takes a command request, runs the checks, answers 202 {commandId, PENDING}.")
-    Component(cmdRepo, "Command Repository", "SQL repository", "Stores each command, its status, idempotency key and ack deadline.")
+    Component(cmdRepo, "Command Repository", "SQL repository", "Stores each command, its status, idempotency key, dispatch and ack deadlines.")
     Component(eventPublisher, "Domain Event Publisher", "Event bus producer", "Publishes one command outcome event per finished command.")
     Component(dispatcher, "Command Dispatcher", "MQTT publisher (QoS 1)", "Sends a command to the hub on its command topic.")
     Component(responseConsumer, "Device Response Consumer", "MQTT subscriber (ack/state)", "Reads hub state reports and matches them to commands by commandId.")
     Component(authz, "Authorization Checker", "Policy check (user ↔ home ↔ device)", "Checks the user may control this device in this home, using the userId and homeId the API Gateway forwards from the validated JWT.")
     Component(cmdValidator, "Command Validator", "Capability + schema validation", "Checks the device supports the command and the payload is valid.")
-    Component(timeoutHandler, "Timeout & Retry Handler", "Scheduler", "Finds overdue SENT commands; retries with the same commandId, then times out.")
+    Component(timeoutHandler, "Timeout & Retry Handler", "Scheduler", "Re-dispatches PENDING commands past their dispatch deadline and SENT ones past their ack deadline (same commandId), then times them out.")
     Component(tracker, "Command Tracker", "State machine", "Owns each command's state: PENDING, SENT, ACKED, FAILED, TIMED_OUT.")
   }
 
@@ -61,7 +61,7 @@ C4Component
   Rel(dispatcher, mqttBroker, "5. Publish {commandId, correlation ID} to<br/>homes/{homeId}/devices/{deviceId}/commands<br/>", "MQTT/TLS, QoS 1, expiry = ack timeout")
   Rel(mqttBroker, responseConsumer, "6. State report {commandId} on<br/>homes/{homeId}/devices/{deviceId}/state<br/>", "MQTT/TLS subscription")
   Rel(responseConsumer, tracker, "7. Ack: ACKED, or<br/>FAILED on device error<br/>", "in-process call")
-  Rel(timeoutHandler, tracker, "No ack: retry,<br/>then TIMED_OUT<br/>", "scheduled call")
+  Rel(timeoutHandler, tracker, "Unsent: re-send;<br/>no ack: retry,<br/>then TIMED_OUT<br/><br/>", "scheduled call")
   Rel(tracker, eventPublisher, "8. Terminal state", "in-process call")
   Rel(eventPublisher, eventBus, "9. DeviceCommandAcknowledged or<br/>DeviceCommandFailed {commandId}<br/>", "Kafka/AMQP")
 
@@ -78,7 +78,7 @@ C4Component
   UpdateRelStyle(dispatcher, mqttBroker, $offsetX="-273", $offsetY="-90")
   UpdateRelStyle(mqttBroker, responseConsumer, $offsetX="-46", $offsetY="-58")
   UpdateRelStyle(responseConsumer, tracker, $offsetX="-78", $offsetY="-23")
-  UpdateRelStyle(timeoutHandler, tracker, $offsetX="-50", $offsetY="25")
+  UpdateRelStyle(timeoutHandler, tracker, $offsetX="-50", $offsetY="37")
   UpdateRelStyle(tracker, eventPublisher, $offsetX="6", $offsetY="-27")
   UpdateRelStyle(eventPublisher, eventBus, $offsetX="21", $offsetY="98")
 
