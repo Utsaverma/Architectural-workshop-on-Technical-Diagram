@@ -18,7 +18,10 @@ module in tests/ read them before this one:
 * ``docs/evidence/`` (plan Security line; AI-04): no secret in the configuration, the notes or
   the evidence, and no personal data there either: no absolute home-folder path and no email
   address (review finding SEC-07-04; the human's answer 'Fix it now', log
-  20261203T060649Z-human-TASK-07-triage-5). Placeholders such as ``<scratchpad>`` stay allowed.
+  20261203T060649Z-human-TASK-07-triage-5), also when the path ends without a separator or is
+  written in the Windows, JSON-escaped or URL-encoded form (SEC-07-05), and not this machine's
+  account name, host name or git identity, read at run time (SEC-07-06; both 'Fix it', log
+  20261203T061834Z-human-TASK-07-triage-6). Placeholders such as ``<scratchpad>`` stay allowed.
 
 Each detector is first proven on built fixtures (a passing and a failing case), so a green run
 on the repository means the files are clean, not that the check is blind. Fixture secrets are
@@ -27,8 +30,11 @@ kind of secret and its line, never the value.
 
 Standard library only (Python 3.8).
 """
+import getpass
 import json
 import re
+import socket
+import subprocess
 import unittest
 from urllib.parse import unquote
 
@@ -99,11 +105,16 @@ def secret_findings(text):
 # Absolute paths that name the user's home folder (also in the dashed form Claude Code gives a
 # project's scratch folder) or the macOS per-user temp folder, and email addresses. A name segment
 # must be a literal name: a placeholder such as <scratchpad>, <name>, ${USER} or $HOME never matches.
+# The name segment ends at a separator or at any character a name cannot hold (end of line, a
+# backtick, a quote), and the separator may be JSON-escaped (\/) or URL-encoded (%2F) (SEC-07-05).
 _NOT_AFTER_PATH_CHAR = r"(?<![A-Za-z0-9._-])"
+_SEP = r"(?:/|\\+/|%2[Ff])"
+_NAME_SEGMENT = r"[A-Za-z0-9._-]+(?![A-Za-z0-9._-])"
 PERSONAL_DATA_PATTERNS = (
-    ("home-folder path", re.compile(_NOT_AFTER_PATH_CHAR + r"/(?:Users|home)/[A-Za-z0-9._-]+/")),
+    ("home-folder path", re.compile(_NOT_AFTER_PATH_CHAR + _SEP + r"(?:Users|home)" + _SEP + _NAME_SEGMENT)),
+    ("home-folder path", re.compile(r"(?<![A-Za-z0-9])[A-Za-z]:[\\/]+Users[\\/]+" + _NAME_SEGMENT)),
     ("macOS per-user temp folder", re.compile(_NOT_AFTER_PATH_CHAR + r"(?:/private)?/var/folders/[A-Za-z0-9._+-]+/")),
-    ("encoded home-folder path", re.compile(r"(?<![A-Za-z0-9])-Users-[A-Za-z0-9._]+-")),
+    ("encoded home-folder path", re.compile(r"(?<![A-Za-z0-9])-(?:Users|home)-[A-Za-z0-9._]+")),
     ("email address", re.compile(r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*"
                                  r"\.[A-Za-z]{2,}(?![A-Za-z0-9-])")),
 )
@@ -114,6 +125,72 @@ def personal_data_findings(text):
     out = []
     for no, line in enumerate(text.splitlines(), 1):
         for kind, pattern in PERSONAL_DATA_PATTERNS:
+            if pattern.search(line):
+                out.append((no, kind))
+    return out
+
+
+# ------------------------------------------------------------------ identity detector (SEC-07-06)
+# A bare account name, host name or git author (an `ls -l` owner column, `whoami` output, a log
+# line naming the machine) has no path or address around it, so the patterns above cannot see it.
+# The identity of the machine that runs the tests is read at run time and never written to the
+# repository or printed. A value that cannot be read, is shorter than MIN_IDENTIFIER_LENGTH or is
+# a generic account or host name is skipped.
+MIN_IDENTIFIER_LENGTH = 4
+GENERIC_IDENTIFIERS = frozenset((
+    "root", "runner", "runneradmin", "user", "users", "admin", "administrator", "ubuntu", "debian",
+    "docker", "vagrant", "guest", "nobody", "jenkins", "build", "builder", "github", "codespace",
+    "codespaces", "ec2-user", "localhost", "home", "test", "tester", "developer", "mac", "imac",
+    "macbook", "macbook-air", "macbook-pro", "mac-mini", "mac-studio",
+))
+
+
+def _git_config(key):
+    """The repository's effective git setting `key`, or None when git or the setting is missing."""
+    try:
+        done = subprocess.run(["git", "-C", str(ROOT), "config", "--get", key], stdout=subprocess.PIPE,
+                              stderr=subprocess.DEVNULL, timeout=10, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return done.stdout.decode("utf-8", "replace").strip() if done.returncode == 0 else None
+
+
+def _read(reader):
+    try:
+        return reader()
+    except (OSError, KeyError, ImportError):
+        return None
+
+
+def local_identities():
+    """{kind: value or None}: this machine's account name, short host name and git identity."""
+    return {
+        "local account name": _read(getpass.getuser),
+        "host name": _read(lambda: socket.gethostname().split(".")[0]),
+        "git user.name": _git_config("user.name"),
+        "git user.email": _git_config("user.email"),
+    }
+
+
+def usable_identifiers(identities):
+    """[(kind, value)] of the identities worth looking for: read, long enough and not generic."""
+    out = []
+    for kind, value in identities.items():
+        value = (value or "").strip()
+        if len(value) >= MIN_IDENTIFIER_LENGTH and value.lower() not in GENERIC_IDENTIFIERS:
+            out.append((kind, value))
+    return out
+
+
+def identity_findings(text, identifiers):
+    """[(line number, kind)] for every line that names one of the identifiers, case-insensitively
+    and as a whole name (not inside a longer word); the kind only, never the value."""
+    patterns = [(kind, re.compile(r"(?<![A-Za-z0-9])" + r"\s+".join(re.escape(w) for w in value.split())
+                                  + r"(?![A-Za-z0-9])", re.I))
+                for kind, value in identifiers]
+    out = []
+    for no, line in enumerate(text.splitlines(), 1):
+        for kind, pattern in patterns:
             if pattern.search(line):
                 out.append((no, kind))
     return out
@@ -351,6 +428,17 @@ def _built_personal_data():
         ("macOS per-user temp folder", "/var/fol" + "ders/" + "xy/abc123def/T/"),
         ("encoded home-folder path", "/private/tmp/claude-501/-Us" + "ers-" + name + "-workspace-repo/scratchpad"),
         ("email address", "Author: " + name + "." + "doe" + "@" + "example" + ".com"),
+        # SEC-07-05: the home folder itself, with no separator after the name
+        ("home-folder path", "cwd: /Us" + "ers/" + name),
+        ("home-folder path", "cwd `/Us" + "ers/" + name + "`"),
+        ("home-folder path", '"cwd": "/ho' + 'me/' + name + '"'),
+        ("encoded home-folder path", "scratch -Us" + "ers-" + name),
+        ("encoded home-folder path", "/tmp/claude-1000/-ho" + "me-" + name + "-repo"),
+        # SEC-07-05: the Windows, JSON-escaped and URL-encoded forms
+        ("home-folder path", "C:\\Us" + "ers\\" + name + "\\AppData"),
+        ("home-folder path", '{"cwd": "C:\\\\Us' + 'ers\\\\' + name + '"}'),
+        ("home-folder path", '{"cwd": "\\/Us' + 'ers\\/' + name + '\\/repo"}'),
+        ("home-folder path", "path=%2FUs" + "ers%2F" + name + "%2Frepo"),
     )
 
 
@@ -364,6 +452,27 @@ CLEAN_PERSONAL_SAMPLES = (
     "npx -y @peng-shawn/mermaid-mcp-server@0.3.0 with mermaid@12.4.1",
     "font-size:16px;fill:#333;}@keyframes edge-animation-frame",
     "Co-Authored-By: a model, the trailer quoted without its address",
+    "the /home/ folder, C:\\Users\\<name>\\AppData, \\/Users\\/<name>, %2FUsers%2F%7Bname%7D",
+    "specs/001-smart-home-architecture and the TASK-07-Users-guide",
+)
+
+
+def _built_identities():
+    """A made-up machine identity (SEC-07-06): {kind: value}."""
+    return {
+        "local account name": "alex" + "doe",
+        "host name": "Alexs-" + "Laptop",
+        "git user.name": "Alex " + "Doe",
+        "git user.email": "alex.doe" + "@" + "example" + ".com",
+    }
+
+
+IDENTITY_SAMPLES = (  # (kind, sample) for the made-up identity, each with no path around it
+    ("local account name", "-rw-r--r--  1 alexdoe  staff  42015 Dec  3 06:12 c1-context.svg"),
+    ("local account name", "ALEXDOE"),
+    ("host name", "npm verb cli node v20.11.0 on alexs-laptop"),
+    ("git user.name", "Author: Alex Doe"),
+    ("git user.email", "committed by Alex.Doe" + "@" + "Example.com"),
 )
 
 
@@ -389,6 +498,27 @@ class DetectorFixtureTest(unittest.TestCase):
         for sample in CLEAN_PERSONAL_SAMPLES + CLEAN_SAMPLES:
             with self.subTest(sample=sample[:40]):
                 self.assertEqual(personal_data_findings(sample), [])
+
+    def test_sec_07_06_identity_detector_finds_each_identifier_and_never_reports_the_value(self):
+        identifiers = usable_identifiers(_built_identities())
+        for kind, sample in IDENTITY_SAMPLES:
+            with self.subTest(kind=kind):
+                found = identity_findings(sample, identifiers)
+                self.assertIn(kind, [k for _, k in found])
+                for _, value in identifiers:
+                    self.assertNotIn(value.lower(), repr(found).lower())
+
+    def test_sec_07_06_identity_detector_passes_clean_text_and_longer_names(self):
+        identifiers = usable_identifiers(_built_identities())
+        self.assertEqual(len(identifiers), 4, "the four made-up identities are all looked for")
+        for sample in CLEAN_PERSONAL_SAMPLES + CLEAN_SAMPLES + ("alexdoes and malexdoe", "Alexs-Laptops"):
+            with self.subTest(sample=sample[:40]):
+                self.assertEqual(identity_findings(sample, identifiers), [])
+
+    def test_sec_07_06_identity_reader_skips_missing_short_and_generic_values(self):
+        kept = usable_identifiers({"a": None, "b": "", "c": "bob", "d": "root", "e": "Runner", "f": "localhost",
+                                   "g": "MacBook-Pro", "h": " alexdoe "})
+        self.assertEqual(kept, [("h", "alexdoe")])
 
     def test_pin_reader(self):
         good = {"@scope/pkg@1.2.3": "1.2.3", "pkg@0.3.0": "0.3.0", "pkg@1.0.0-beta.1": "1.0.0-beta.1"}
@@ -675,6 +805,16 @@ class NoSecretsTest(unittest.TestCase):
     def test_sec_07_04_no_home_path_or_email_in_the_mcp_config_notes_or_evidence(self):
         found = self._scan(personal_data_findings)
         self.assertEqual(found, [], "personal data (shorten to a placeholder such as <scratchpad>):\n"
+                         + "\n".join(found))
+
+    def test_sec_07_06_no_account_host_or_git_identity_in_the_mcp_config_notes_or_evidence(self):
+        """This machine's account name, short host name and git user.name / user.email, read at
+        run time; a failure names the file, line and kind, never the value."""
+        identifiers = usable_identifiers(local_identities())
+        if not identifiers:
+            self.skipTest("no account, host or git identity to look for on this machine")
+        found = self._scan(lambda text: identity_findings(text, identifiers))
+        self.assertEqual(found, [], "this machine's identity (replace it with a placeholder such as <name>):\n"
                          + "\n".join(found))
 
 
