@@ -974,7 +974,8 @@ class V2ReviewFixTest(unittest.TestCase):
     def test_fnd_08_05_lan_edge_starts_inside_the_home_lan(self):
         """FND-08-05: the deployment's mobile -> localApi edge, drawn from the Internet zone,
         says the phone is on the home LAN and does not pass the Home Router; the preview's
-        'Trust boundaries' bullet says the drawn zone crossing is notation only."""
+        'Trust boundaries' bullet says the drawn zone crossing is notation only (a drawing
+        convention)."""
         d = self.load(DEP_SOURCE)
         edges = d_edges(d, "mobile", "localApi")
         self.assertTrue(edges, "V-c: no mobile -> localApi edge")
@@ -985,7 +986,9 @@ class V2ReviewFixTest(unittest.TestCase):
         bullets = [b for b in c2._narrative_bullets(self.read(DEP_PREVIEW))
                    if re.match(r"^[-*]\s+\*\*Trust boundaries\*\*", b)]
         self.assertTrue(bullets, "the preview has no 'Trust boundaries' bullet")
-        self.assertRegex(bullets[0], r"(?i)\bnotation\b",
+        # Not the word 'notation' itself: test_deployment's FND-05-04 check reads the first
+        # narrative bullet that contains it as the legend.
+        self.assertRegex(bullets[0], r"(?i)\bdrawing convention\b|\bnotation\b",
                          "the 'Trust boundaries' bullet must say the zone crossing is notation only")
 
     def test_fnd_08_06_open_points_cover_hub_authorization_and_revocation(self):
