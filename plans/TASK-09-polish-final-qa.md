@@ -56,7 +56,9 @@ Pipeline step "TASK-09 #2 implement", same implementer and model, continuing fro
 
 Pipeline step "TASK-09 #8 fix (review)", same implementer and model, on the lane head `c40b616` (the test-writer's probe commit, which added `tests/test_final_qa.py`): applied the human's triage of the review findings FND-09-01 and FND-09-02, 'Apply the recommended triage (Recommended)' (chat question, answered 2026-12-03T13:18:07Z, log `20261203T131807Z-human-TASK-09-triage-2`, as the driving session reported it to this step; that option fixes both: add the missing step kinds to "Prompts used", one quoted example each plus the other log ids, and qualify the three sentences with the log ids). Log line returned to the driving session: `20261203T132132Z-implementer-TASK-09`. Details under "Review fixes" below.
 
-**Files changed** (`git diff --stat a6afa8d..2162ca7`: 17 files, 164 insertions, 27 deletions; then `84b573e..026b50a`: 1 file, 5 insertions, 3 deletions; then `c40b616..2a56f13`: 1 file, 16 insertions, 7 deletions), plus this Evidence section:
+Pipeline step "TASK-09 #10 evidence and explain-back draft", same implementer and model, on the lane head `964ff7f`, from 2026-12-03T13:29:51Z: completed this Evidence from the results the driving session reported to this step and the lane's history (files changed, the probes, the rebase, the final gate, open items). No other file changed. Log line returned to the driving session: `20261203T132951Z-implementer-TASK-09`.
+
+**Files changed** (`git diff --shortstat a6afa8d...964ff7f`: 19 files, 1010 insertions, 28 deletions; without `tests/test_final_qa.py`, the test-writer's file, and this plan: 17 files, 175 insertions, 27 deletions):
 
 | Commit | Step | Files |
 |---|---|---|
@@ -65,9 +67,14 @@ Pipeline step "TASK-09 #8 fix (review)", same implementer and model, on the lane
 | `5515c70` | T046 deployments | `diagrams/deployment/deployment.mmd`, `diagrams/v2/deployment.mmd`, their renders and previews |
 | `1318195` | T043 | `docs/ai-mcp-notes.md` |
 | `2162ca7` | T044 | `README.md` |
+| `84b573e` | T045, Evidence | this plan: Evidence, the §12 walk, open items |
 | `026b50a` | T043, T046 (step #2) | `docs/ai-mcp-notes.md`: the human's acceptance of the four title crossings, the driving session's green run, the step #2 prompt |
+| `adb1c2c` | Evidence (step #2) | this plan: the human's acceptance, T046's green run |
+| `c40b616` | probes (test-writer) | `tests/test_final_qa.py` (new, 21 tests; the test-writer's write scope, CONTRIBUTING.md §9) |
 | `0b87e55` | FND-09-01, FND-09-02 (step #8) | `docs/ai-mcp-notes.md`: the step kinds "Prompts used" had left out, what it leaves out and why, three qualified claims, the step #8 prompt |
 | `2a56f13` | FND-09-02 (step #8) | `docs/ai-mcp-notes.md`: the `task-pipeline` row says most logged decisions came at the pipeline's pauses, not all |
+| `964ff7f` | Evidence (step #8) | this plan: the review fixes, their checks and gate |
+| step #10 commit | Evidence (step #10) | this plan: this Evidence only |
 
 Setup: `npm ci` 2026-12-03T11:52:00Z–11:52:04Z, exit 0 ("added 192 packages"), under the go-ahead `20261201T095702Z-human-npm-run-go-ahead`. Gate on the untouched lane, 11:52:07Z–11:52:17Z: `GATE PASS` (586 tests OK, skipped=1; 8 sources rendered).
 
@@ -94,6 +101,12 @@ Setup: `npm ci` 2026-12-03T11:52:00Z–11:52:04Z, exit 0 ("added 192 packages"),
 Re-run in step "TASK-09 #2 implement" on `026b50a` (step #2's notes edit; this Evidence is the only later change), clean tree: `python3 scripts/verify.py --complete --bonus` 13:01:16Z–13:01:26Z, exit 0: `PASS structure`, `PASS diagrams`, `PASS scope`, `PASS tests` (586 tests OK), `PASS render` (8 sources), `PASS complete (+bonus)`, `GATE PASS`; then `python3 scripts/verify.py` 13:01:26Z–13:01:35Z, exit 0: `GATE PASS` (586 tests OK, skipped=1; 8 sources rendered).
 
 Re-run in step "TASK-09 #8 fix (review)" on `0b87e55`, clean tree: `python3 scripts/verify.py --complete --bonus` 13:24:41Z–13:24:51Z, exit 0: `PASS structure`, `PASS diagrams`, `PASS scope`, `PASS tests` (607 tests OK, with the test-writer's `tests/test_final_qa.py`), `PASS render` (8 sources), `PASS complete (+bonus)`, `GATE PASS`; then `python3 scripts/verify.py` 13:25:13Z–13:25:23Z, exit 0: `GATE PASS` (607 tests OK, skipped=1; 8 sources rendered). Again on `2a56f13` (the last notes change; this Evidence is the only later change, and was the only uncommitted file during these runs): `python3 scripts/verify.py --complete --bonus` 13:26:19Z–13:26:29Z, exit 0, every group `PASS`, `PASS complete (+bonus)` (607 tests OK), `GATE PASS`; then `python3 scripts/verify.py` 13:26:29Z–13:26:38Z, exit 0: `GATE PASS` (607 tests OK, skipped=1; 8 sources rendered). The §12 walk below was not re-run in step #8: its only change is to the notes' wording, and `PASS complete (+bonus)` still holds for DEL-03.
+
+**Final gate**, the pipeline's run after the review fix, on `964ff7f`, 13:28:10Z–13:28:20Z (reported to this step; not re-run for this Evidence): `python3 scripts/verify.py`, exit 0, `GATE PASS` (structure, diagrams, scope, tests 607 OK with skipped=1, render 8 sources). `964ff7f` and step #10 change only this plan; the last `python3 scripts/verify.py --complete --bonus` is the run on `2a56f13` above (exit 0).
+
+**Probes** (test-writer, `c40b616`, as reported to this step): `tests/test_final_qa.py` adds 21 tests for rules of this plan no other test checked: one section per DEL-03 topic with content; each quoted prompt equals its log line's `request`, timestamp and agent; every cited log id is in the committed log or marked as not yet; every AIR finding, v2 view and in-page anchor of the notes is linked; "Tools explored" gives the pinned versions; the AI-05 line; the README index and its Satisfies cells; T046 layout-only, read from the git history. All 21 passed at once, so no defect was found (the gate went from 586 to 607 tests). Eight probes each broke one thing in the working tree (a README link, the AI-05 line, a quoted prompt, its date, the AIR-05 anchor, the renderer version, a section heading, a Satisfies cell) and saw the matching test fail; a ninth reworded three labels or notes in the C3, v1 deployment and v2 sequence sources, and the layout-only comparison reported each. Each was restored (`git diff --quiet` exit 0).
+
+**Rebase**: `git rebase main` reported the branch up to date on `a6afa8d`, the tip of `main`; the gate passed on `c40b616`.
 
 **Review fixes** (step #8, both Low, decision fix):
 
@@ -145,3 +158,5 @@ GEN-09 note: the two sequences now start with front matter and carry `%% Satisfi
 
 - Closed: the four render-check warnings T046 could not clear by layout (both deployment views: web → cdn through 'Cloud edge / Public subnet', notification → msgGateway through 'External services'). The human accepted them: 'Accept the four (Recommended)' (answered 2026-12-03T12:59:01Z, log `20261203T125901Z-human-TASK-09-blocker-1`).
 - The human review and sign-off of this task, including the AI-05 review of its AI output: TODO: human.
+- Not guarded by the gate: the step #8 regression checks for FND-09-01 and FND-09-02 ran from the session scratchpad and are not committed (`tests/` is outside this plan's write scope). `tests/test_final_qa.py` checks each quoted prompt and cited log id, but not that every AI log line is cited.
+- "Prompts used" says every AI line of the committed log is in it, except the human's answers, the `orchestrator` lines and the lines of TASK-09's probes and review. Once the driving session appends TASK-09's later lines on `main` (this step's `20261203T132951Z-implementer-TASK-09`, and any from the rebase step or the merge), those lines are neither cited nor in that list. Whether to widen the list before the merge is the human's call: TODO: human.
