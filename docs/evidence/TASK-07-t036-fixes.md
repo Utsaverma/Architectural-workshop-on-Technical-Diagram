@@ -1,13 +1,13 @@
 # TASK-07 T036: the accepted review findings, applied check-first
 
-The record behind the "Resulting change" column of [`../ai-mcp-notes.md`](../ai-mcp-notes.md) "Review findings" (AI-02, AI-05). Every time is UTC from `date -u`.
+The record behind the "Resulting change" column of [`../ai-mcp-notes.md`](../ai-mcp-notes.md) "Review findings" (AI-02, AI-05). Every time is UTC from `date -u`. Commit ids in this file are the ids on the branch after the lane's last rebase onto `main`; the work they name was done on earlier copies of the same patches (`git patch-id --stable`), which differ only in files from `main`. The plan's Evidence maps the earlier ids.
 
 ## Who, when, decision
 
 | Item | Value |
 |---|---|
 | Applied by | AI: Claude Code, model `claude-opus-5-5`, as the implementer of pipeline step "TASK-07 #3 implement" |
-| Where | the TASK-07 lane checkout, branch `task/TASK-07-ai-mcp-review`, starting at commit `555e5b0` |
+| Where | the TASK-07 lane checkout, branch `task/TASK-07-ai-mcp-review`, starting at commit `b0f6c92` |
 | When | step started 2026-12-02T06:04:33Z; checks red at 06:46:18Z; checks green at 07:26:43Z |
 | Decision applied | the human's logged answer, the option 'AI's recommendation (Recommended)', chat (AskUserQuestion), log `20261202T060256Z-human-TASK-07-blocker-2`, recorded 2026-12-02T06:02:56Z (the answer came before that time). The line also lists the decision per finding: AIR-01 deferred to TASK-08, AIR-13 deferred, the other 13 accepted, each with the variant the AI recommended |
 | Not applied | AIR-01 and AIR-13 (deferred): resulting change `none (deferred)` |
@@ -63,14 +63,14 @@ In T036, `tests/` was outside this plan's write scope, and a test change would h
 
 T036 runs of the scratch module (the real output, summarised):
 
-- **Red**, 2026-12-02T06:46:18Z, on `555e5b0` before any change: `Ran 26 tests`, `FAILED (failures=70)` (70 counts the subtests), exit 1; no check passed.
+- **Red**, 2026-12-02T06:46:18Z, on `b0f6c92` before any change: `Ran 26 tests`, `FAILED (failures=70)` (70 counts the subtests), exit 1; no check passed.
 - **Views done, notes not yet**, 2026-12-02T07:24:43Z: the 23 view checks `ok`; the 3 notes checks failed (45 subtest failures), exit 1.
 - **Green**, 2026-12-02T07:26:43Z: `Ran 26 tests`, `OK`, exit 0.
 
 Runs of `tests/test_ai_review_fixes.py` at triage 3 (the real output, summarised; `<scratchpad>` is the session's temporary folder outside the repository):
 
-- **Red**, 2026-12-02T09:14:45Z: `git archive 91b9727` extracted to `<scratchpad>/pre-t036`, the module copied in, then `python3 -m unittest tests.test_ai_review_fixes.AcceptedFindingsTest` there: `Ran 26 tests`, `FAILED (failures=71)` (71 counts the subtests), exit 1; all 26 checks failed, none errored. `91b9727` is the last lane commit before the T036 fixes: the rebased copy of `555e5b0`, where T036 started, and it differs from it only in files from `main`.
-- **Green on the lane head before the triage 3 fixes**, `2b55da2`, 2026-12-02T09:14:45Z: `Ran 26 tests`, `OK`.
+- **Red**, 2026-12-02T09:14:45Z: a `git archive` of `b0f6c92` extracted to `<scratchpad>/pre-t036`, the module copied in, then `python3 -m unittest tests.test_ai_review_fixes.AcceptedFindingsTest` there: `Ran 26 tests`, `FAILED (failures=71)` (71 counts the subtests), exit 1; all 26 checks failed, none errored. `b0f6c92` is the last lane commit before the T036 fixes, where T036 started.
+- **Green on the lane head before the triage 3 fixes**, `27bb5a5`, 2026-12-02T09:14:45Z: `Ran 26 tests`, `OK`.
 - **Green on the lane head after the triage 3 fixes**: see the plan's Evidence, run 5.
 
 The views' own contract tests in `tests/` were not changed in T036 and passed: `python3 -m unittest tests.test_c2_container tests.test_c3_component tests.test_seq_switch_on_light tests.test_deployment tests.test_coverage tests.test_consistency` gave `Ran 201 tests`, `OK` (2026-12-02T07:24Z).
@@ -119,14 +119,24 @@ The C3, SEQ and DEP findings are older than T036 and outside the accepted findin
 
 ## Triage 3: review fixes to the T036 result
 
-Pipeline step "TASK-07 #10 fix (review)", the human's triage of the T036 review (log `20261202T090310Z-human-TASK-07-triage-3`, plan step 5a). Each fix has a regression check in `tests/test_ai_review_fixes.py`, class `TriageThreeFixesTest`; all 12 failed on `2b55da2` before the fixes (2026-12-02T09:14:19Z: `Ran 38 tests`, `FAILED (failures=21)` counting subtests; the 26 T036 checks passed).
+Pipeline step "TASK-07 #10 fix (review)", the human's triage of the T036 review (log `20261202T090310Z-human-TASK-07-triage-3`, plan step 5a). Each fix has a regression check in `tests/test_ai_review_fixes.py`, class `TriageThreeFixesTest`; all 12 failed on `27bb5a5` before the fixes (2026-12-02T09:14:19Z: `Ran 38 tests`, `FAILED (failures=21)` counting subtests; the 26 T036 checks passed).
 
 | Finding | Change |
 |---|---|
 | FND-07-05 | SEQ step 4 forwards the idempotency key: `Forward command {userId, homeId,<br/>deviceId, state: ON,<br/>idempotency key} (HTTPS/REST)`, wrapped over three lines so it stays between its two lifelines; the Acceptance bullet says the API Gateway forwards the command with the key. |
-| FND-07-06 | C3: a dispatch deadline is stored at PENDING. Core DB "commands, status, dispatch and ack deadlines"; Command Repository "idempotency key, dispatch and ack deadlines"; Timeout & Retry Handler "Re-dispatches PENDING commands past their dispatch deadline and SENT ones past their ack deadline (same commandId), then times them out."; the "Record and dispatch" and "Acknowledge" bullets, the latter with "the hub ignores a commandId it has already applied". The optional label change on Timeout & Retry Handler → Command Tracker was not made. |
+| FND-07-06 | C3: a dispatch deadline is stored at PENDING. Core DB "commands, status, dispatch and ack deadlines"; Command Repository "idempotency key, dispatch and ack deadlines"; Timeout & Retry Handler "Re-dispatches PENDING commands past their dispatch deadline and SENT ones past their ack deadline (same commandId), then times them out."; the "Record and dispatch" and "Acknowledge" bullets, the latter with "the hub ignores a commandId it has already applied". The optional label change on Timeout & Retry Handler → Command Tracker was not made at triage 3; it was made at the sign-off rework (below). |
 | FND-07-07 | C2 IoT MQTT Broker → Device State Service `Forwards state reports and<br/>hub online/offline<br/>(birth message / Last Will)<br/><br/>`, and the C2 FC-02 bullet. |
 | FND-07-10 | C2 FC-02 (782 → 515 characters), FC-03 (527 → 502) and Key decisions (605 → 491) trimmed; the full AIR-07 and AIR-11 sentences moved to the notes' resulting changes. No C2 bullet is longer than 515 characters, the longest one before T036. |
 | FND-07-01, 02, 03, 04, 08, 09, SEC-07-01, 02, 03 | Text only: the notes, this file and the plan's Evidence. |
 
 Each changed source was re-rendered with `python3 scripts/render.py <source>` and its preview's ` ```mermaid ` block replaced with the source text. The changed areas were looked at in screenshots taken with the project's pinned headless Chrome (`node_modules/puppeteer`, a scratch script outside the repository; the `diagram-render-check` skill lives in the human's main checkout, which this step does not use). C2: the three-line presence label sits above its own arrow, clear of every box and of the other labels. C3: the Core DB, Command Repository and Timeout & Retry Handler boxes grow by up to two text lines and hold their text; the layout and every label stay where they were. SEQ: the first try, a two-line step 4, ran past the API Gateway lifeline and its step badge, so the label was wrapped over three lines no wider than its first line, which fits.
+
+## Sign-off rework: the FND-07-06 label
+
+Pipeline step "TASK-07 #28 fix (rework)". At the sign-off the human chose 'Fix both before merging' (chat, AskUserQuestion, log `20261203T073356Z-human-TASK-07-signoff-10`, recorded 2026-12-03T07:33:56Z): current commit ids, and the optional FND-07-06 label change, so that the C3 Timeout & Retry Handler → Command Tracker label covers both cases (the human's example: 'Stuck PENDING: re-dispatch; no ack: retry, then TIMED_OUT').
+
+- **The example as written breaks a contract test.** In a scratch `git archive` copy of the lane head `953f713` with only that label changed (2026-12-03T07:39:36Z, Python 3.8.10), `python3 -m unittest tests.test_c3_component` gave `FAILED (failures=4)`: `test_c3f_command_path_hangs_off_the_intake` for the stages 'record PENDING' and 'dispatch' ("the 'record PENDING' arrow starts at timeoutHandler, which is not reached from apiGateway"), plus the render stamp and the preview block, which that copy did not update. The test (on `main`) reads `PENDING` and `dispatch` in any label as command-path stages, and nothing calls the Timeout & Retry Handler. Changing it would be a `SPEC:` commit on `main`, so the label uses other words for the same case: "Unsent" (a command becomes SENT only once it is published) and "re-send".
+- **Check first.** `tests/test_ai_review_fixes.py`, class `SignoffTenReworkTest`: the label names a never-published command sent again and keeps "no ack ... retry ... TIMED_OUT" (`test_fnd_07_06_timeout_label_covers_both_overdue_cases`), and each label line has at most 16 characters, the 110 px gap between the two boxes (two `c4ShapeMargin`) at about 6.5 px per character (`test_fnd_07_06_timeout_label_fits_between_its_boxes`). Red on `953f713` at 2026-12-03T07:42:43Z: the first failed (`'No ack: retry, then TIMED_OUT'`), the fit check passed, as the old label fits too. Committed as `713a5a0` before the change.
+- **Change** (`85ba091`): `Rel(timeoutHandler, tracker, "Unsent: re-send;<br/>no ack: retry,<br/>then TIMED_OUT<br/><br/>", "scheduled call")`, three text lines and two empty ones, so the last text line stays at or above the label point (FND-04-03); `$offsetY` 25 → 37 keeps the first line where the old first line was. `python3 scripts/render.py diagrams/c4/c3-component-device-control.mmd` at 2026-12-03T07:43:02Z: `1 rendered, 0 failed`; the preview's ` ```mermaid ` block replaced with the source.
+- **Render, measured.** The old and new SVGs were loaded in the pinned headless Chrome (`node_modules/puppeteer`, a scratch script outside the repository) and every box, line, path and text measured. Only this label changed: the first line is new, "no ack: retry," replaces "No ack: retry,", and "then TIMED_OUT" and "[scheduled call]" move down 12 px; no box, arrow or other text moved. The label spans x 940.1 to 1035.0 in the gap between the boxes (935 to 1045) and y 1032.4 to 1090.4, below its arrow (which ends at y 1030 at most there), as before, and touches no box and no other text. A screenshot crop showed it readable beside its arrow.
+- **Green**: `python3 -m unittest tests.test_c3_component tests.test_labels_probe tests.test_consistency tests.test_satisfies tests.test_ai_review_fixes` at 2026-12-03T07:43:35Z: the 48 C3 checks and both label checks `ok`; the three commit-id checks still failed until the notes, this file and the plan were updated. The `diagram-render-check` skill was not run in the lane; the driving session runs it before the sign-off.

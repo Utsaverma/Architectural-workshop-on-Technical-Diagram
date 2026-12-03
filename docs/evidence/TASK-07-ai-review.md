@@ -1,13 +1,13 @@
 # TASK-07 T035: AI review of the five core views (prompt, inputs, method)
 
-The record behind the findings `AIR-01..AIR-15` in [`../ai-mcp-notes.md`](../ai-mcp-notes.md) "Review findings" (AI-02). Every time is UTC from `date -u`.
+The record behind the findings `AIR-01..AIR-15` in [`../ai-mcp-notes.md`](../ai-mcp-notes.md) "Review findings" (AI-02). Every time is UTC from `date -u`. Commit ids in this file are the ids on the branch after the lane's last rebase onto `main`; the work they name was done on earlier copies of the same patches (`git patch-id --stable`), which differ only in files from `main`. The plan's Evidence maps the earlier ids.
 
 ## Who, when, where
 
 | Item | Value |
 |---|---|
 | Reviewer | AI: Claude Code, model `claude-opus-5-5`, as the implementer of pipeline step "TASK-07 #2 implement" |
-| Where | the TASK-07 lane checkout, branch `task/TASK-07-ai-mcp-review`, at commit `be49368` |
+| Where | the TASK-07 lane checkout, branch `task/TASK-07-ai-mcp-review`, at commit `a4d5661` |
 | When | step started 2026-12-02T05:37:36Z; inputs hashed 2026-12-02T05:42:49Z; findings written between 2026-12-02T05:44:58Z and 05:47:43Z |
 | Tools | reading the text of the files listed below. No MCP call: no MCP tools were loaded in this session, and the step's instruction was to make no further MCP calls. The renders were not looked at. |
 | Human decisions | none yet. Every finding's Decision is `TODO: human` until the human answers (plan step 4). |

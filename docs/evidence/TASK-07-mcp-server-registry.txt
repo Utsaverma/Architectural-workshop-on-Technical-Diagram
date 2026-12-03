@@ -51,7 +51,7 @@ $ npm view @peng-shawn/mermaid-mcp-server@0.3.0 maintainers --json   (count only
 
 ########################################################################
 # Part 2. Considered and not chosen: @rtuin/mcp-mermaid-validator 0.7.0
-# the lane's first pick at T033 (configured 2026-12-02T05:11:35Z, replaced in commit d9677ab)
+# the lane's first pick at T033 (configured 2026-12-02T05:11:35Z, replaced in commit 541a1e7)
 # captured: 2026-12-02T05:11:41Z (date -u), no package downloaded or run
 ########################################################################
 
