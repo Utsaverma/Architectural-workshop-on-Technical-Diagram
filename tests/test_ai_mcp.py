@@ -21,7 +21,9 @@ module in tests/ read them before this one:
   20261203T060649Z-human-TASK-07-triage-5), also when the path ends without a separator or is
   written in the Windows, JSON-escaped or URL-encoded form (SEC-07-05), and not this machine's
   account name, host name or git identity, read at run time (SEC-07-06; both 'Fix it', log
-  20261203T061834Z-human-TASK-07-triage-6). Placeholders such as ``<scratchpad>`` stay allowed.
+  20261203T061834Z-human-TASK-07-triage-6), nor its passwd account and full name, home folder
+  name or computer name, also spaced or possessive (SEC-07-08; log
+  20261203T070711Z-human-TASK-07-triage-8). Placeholders such as ``<scratchpad>`` stay allowed.
 
 Each detector is first proven on built fixtures (a passing and a failing case), so a green run
 on the repository means the files are clean, not that the check is blind. Fixture secrets are
@@ -32,10 +34,13 @@ Standard library only (Python 3.8).
 """
 import getpass
 import json
+import os
 import re
 import socket
 import subprocess
 import unittest
+from pathlib import Path
+from unittest import mock
 from urllib.parse import unquote
 
 from tests import helpers
@@ -135,7 +140,11 @@ def personal_data_findings(text):
 # line naming the machine) has no path or address around it, so the patterns above cannot see it.
 # The identity of the machine that runs the tests is read at run time and never written to the
 # repository or printed. A value that cannot be read, is shorter than MIN_IDENTIFIER_LENGTH or is
-# a generic account or host name is skipped.
+# a generic account or host name is skipped. SEC-07-08 (the human's answer 'Fix 08, record 07
+# (Recommended)', log 20261203T070711Z-human-TASK-07-triage-8): the account is also read from the
+# passwd entry and the home folder's name (USER and LOGNAME can name another account), the passwd
+# (GECOS) full name is looked for as a whole name, and a host or computer name also matches with its
+# words spaced or possessive ('Alex's MacBook Pro' for host 'Alexs-MacBook-Pro').
 MIN_IDENTIFIER_LENGTH = 4
 GENERIC_IDENTIFIERS = frozenset((
     "root", "runner", "runneradmin", "user", "users", "admin", "administrator", "ubuntu", "debian",
@@ -145,49 +154,94 @@ GENERIC_IDENTIFIERS = frozenset((
 ))
 
 
-def _git_config(key):
-    """The repository's effective git setting `key`, or None when git or the setting is missing."""
+def _command_output(args):
+    """The stripped standard output of a command, or None when it is missing or fails."""
     try:
-        done = subprocess.run(["git", "-C", str(ROOT), "config", "--get", key], stdout=subprocess.PIPE,
-                              stderr=subprocess.DEVNULL, timeout=10, check=False)
+        done = subprocess.run(args, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=10, check=False)
     except (OSError, subprocess.SubprocessError):
         return None
     return done.stdout.decode("utf-8", "replace").strip() if done.returncode == 0 else None
 
 
+def _git_config(key):
+    """The repository's effective git setting `key`, or None when git or the setting is missing."""
+    return _command_output(["git", "-C", str(ROOT), "config", "--get", key])
+
+
 def _read(reader):
     try:
         return reader()
-    except (OSError, KeyError, ImportError):
+    except (OSError, KeyError, ImportError, AttributeError, RuntimeError):
         return None
 
 
+def _passwd_entry():
+    import pwd  # Unix only: ImportError elsewhere, which _read turns into None
+    return pwd.getpwuid(os.getuid())
+
+
 def local_identities():
-    """{kind: value or None}: this machine's account name, short host name and git identity."""
+    """{kind: value or None}: this machine's account name (from the environment, the passwd entry
+    and the home folder), the passwd full name, the short host name, the macOS ComputerName and
+    the git identity."""
     return {
         "local account name": _read(getpass.getuser),
+        "passwd account name": _read(lambda: _passwd_entry().pw_name),
+        "home folder name": _read(lambda: Path.home().name),
+        "account full name": _read(lambda: _passwd_entry().pw_gecos.split(",")[0].strip()),
         "host name": _read(lambda: socket.gethostname().split(".")[0]),
+        "computer name": _command_output(["scutil", "--get", "ComputerName"]),  # macOS only
         "git user.name": _git_config("user.name"),
         "git user.email": _git_config("user.email"),
     }
 
 
+_APOSTROPHES = "'’"
+_HOST_KINDS = ("host name", "computer name")
+_HOST_WORD_GAP = "[\\s%s-]" % _APOSTROPHES
+
+
+def _generic_key(value):
+    """'MacBook Pro', 'macbook_pro' and 'MacBook-Pro' all compare as 'macbook-pro'."""
+    return re.sub(r"[\s_%s]+" % _APOSTROPHES, "-", value.lower())
+
+
 def usable_identifiers(identities):
-    """[(kind, value)] of the identities worth looking for: read, long enough and not generic."""
-    out = []
+    """[(kind, value)] of the identities worth looking for: read, long enough, not generic and not
+    a repeat (case-insensitive) of one already kept."""
+    out, seen = [], set()
     for kind, value in identities.items():
         value = (value or "").strip()
-        if len(value) >= MIN_IDENTIFIER_LENGTH and value.lower() not in GENERIC_IDENTIFIERS:
+        if len(value) < MIN_IDENTIFIER_LENGTH or _generic_key(value) in GENERIC_IDENTIFIERS:
+            continue
+        if value.lower() not in seen:
+            seen.add(value.lower())
             out.append((kind, value))
     return out
+
+
+def _host_word(word):
+    """A host-name word; a final 's' after a letter may follow an apostrophe ('Alexs' -> "Alex's")."""
+    if len(word) > 2 and word[-1] in "sS" and word[-2].isalpha():
+        return re.escape(word[:-1]) + "[%s]?" % _APOSTROPHES + re.escape(word[-1])
+    return re.escape(word)
+
+
+def identity_pattern(kind, value):
+    """A whole-name, case-insensitive pattern for one identifier. A name's words may be separated
+    by any whitespace; a host or computer name's words also by nothing, a dash or an apostrophe."""
+    if kind in _HOST_KINDS:
+        words = [w for w in re.split(_HOST_WORD_GAP + "+", value) if w]
+        body = (_HOST_WORD_GAP + "*").join(_host_word(w) for w in words)
+    else:
+        body = r"\s+".join(re.escape(w) for w in value.split())
+    return re.compile(r"(?<![A-Za-z0-9])" + body + r"(?![A-Za-z0-9])", re.I)
 
 
 def identity_findings(text, identifiers):
     """[(line number, kind)] for every line that names one of the identifiers, case-insensitively
     and as a whole name (not inside a longer word); the kind only, never the value."""
-    patterns = [(kind, re.compile(r"(?<![A-Za-z0-9])" + r"\s+".join(re.escape(w) for w in value.split())
-                                  + r"(?![A-Za-z0-9])", re.I))
-                for kind, value in identifiers]
+    patterns = [(kind, identity_pattern(kind, value)) for kind, value in identifiers]
     out = []
     for no, line in enumerate(text.splitlines(), 1):
         for kind, pattern in patterns:
@@ -458,10 +512,14 @@ CLEAN_PERSONAL_SAMPLES = (
 
 
 def _built_identities():
-    """A made-up machine identity (SEC-07-06): {kind: value}."""
+    """A made-up machine identity (SEC-07-06, SEC-07-08): {kind: value}."""
     return {
         "local account name": "alex" + "doe",
+        "passwd account name": "doe" + "alex",
+        "home folder name": "alex" + "_doe",
+        "account full name": "Alexandra " + "Doe",
         "host name": "Alexs-" + "Laptop",
+        "computer name": "Alex’s " + "Studio",
         "git user.name": "Alex " + "Doe",
         "git user.email": "alex.doe" + "@" + "example" + ".com",
     }
@@ -473,6 +531,16 @@ IDENTITY_SAMPLES = (  # (kind, sample) for the made-up identity, each with no pa
     ("host name", "npm verb cli node v20.11.0 on alexs-laptop"),
     ("git user.name", "Author: Alex Doe"),
     ("git user.email", "committed by Alex.Doe" + "@" + "Example.com"),
+    # SEC-07-08: the passwd account, the home folder, the full name and the spaced host-name forms
+    ("passwd account name", "drwxr-xr-x  3 doealex  staff  96 Dec  3 06:12 mcp-out"),
+    ("home folder name", "owner: ALEX_DOE"),
+    ("account full name", "Prepared by Alexandra  Doe"),
+    ("account full name", "alexandra\tdoe's notes"),
+    ("host name", "shared from Alex's Laptop"),
+    ("host name", "shared from Alex’s Laptop"),
+    ("host name", "Alexs Laptop is online"),
+    ("computer name", "AirDrop to Alex's Studio"),
+    ("computer name", "Bonjour name alexs-studio.local"),
 )
 
 
@@ -510,15 +578,50 @@ class DetectorFixtureTest(unittest.TestCase):
 
     def test_sec_07_06_identity_detector_passes_clean_text_and_longer_names(self):
         identifiers = usable_identifiers(_built_identities())
-        self.assertEqual(len(identifiers), 4, "the four made-up identities are all looked for")
-        for sample in CLEAN_PERSONAL_SAMPLES + CLEAN_SAMPLES + ("alexdoes and malexdoe", "Alexs-Laptops"):
+        self.assertEqual(len(identifiers), len(_built_identities()), "the made-up identities are all looked for")
+        for sample in CLEAN_PERSONAL_SAMPLES + CLEAN_SAMPLES + ("alexdoes and malexdoe", "Alexs-Laptops",
+                                                                "Alex Laptop", "Alexandra Doer", "Alexandra"):
             with self.subTest(sample=sample[:40]):
                 self.assertEqual(identity_findings(sample, identifiers), [])
 
     def test_sec_07_06_identity_reader_skips_missing_short_and_generic_values(self):
         kept = usable_identifiers({"a": None, "b": "", "c": "bob", "d": "root", "e": "Runner", "f": "localhost",
-                                   "g": "MacBook-Pro", "h": " alexdoe "})
-        self.assertEqual(kept, [("h", "alexdoe")])
+                                   "g": "MacBook-Pro", "h": " alexdoe ", "i": "MacBook Pro", "j": "Mac mini",
+                                   "k": "AlexDoe"})
+        self.assertEqual(kept, [("h", "alexdoe")], "SEC-07-08: spaced generic names and repeats are skipped")
+
+    def test_sec_07_08_identity_reader_looks_for_the_full_name_home_folder_and_computer_name(self):
+        """SEC-07-08: besides getpass, the passwd account name, the home folder's name, the passwd
+        (GECOS) full name and the macOS ComputerName are read (None where the platform lacks them)."""
+        identities = local_identities()
+        for kind in ("passwd account name", "home folder name", "account full name", "computer name"):
+            with self.subTest(kind=kind):
+                self.assertTrue(kind in identities, "the %s is not read" % kind)  # never print the values
+        try:
+            import pwd
+            entry = pwd.getpwuid(os.getuid())
+        except (ImportError, AttributeError, KeyError):
+            return
+        full_name = entry.pw_gecos.split(",")[0].strip()
+        self.assertTrue(identities.get("account full name", "") == full_name,
+                        "the account full name is not the passwd entry's first GECOS field")
+
+    def test_sec_07_08_identity_reader_does_not_trust_user_logname_or_home(self):
+        """SEC-07-08: with USER, LOGNAME and HOME naming another account, the passwd account name
+        is still looked for (compared here without printing it)."""
+        try:
+            import pwd
+            real = pwd.getpwuid(os.getuid()).pw_name
+        except (ImportError, AttributeError, KeyError):
+            self.skipTest("no passwd database on this platform")
+        if not usable_identifiers({"passwd account name": real}):
+            self.skipTest("this machine's account name is short or generic")
+        other = "someone" + "else"
+        spoof = {"LOGNAME": other, "USER": other, "LNAME": other, "USERNAME": other, "HOME": "/nonexistent/" + other}
+        with mock.patch.dict(os.environ, spoof):
+            values = [v for _, v in usable_identifiers(local_identities())]
+        self.assertTrue(real in values, "the passwd account name is not looked for when USER, LOGNAME "
+                                        "and HOME name another account")
 
     def test_pin_reader(self):
         good = {"@scope/pkg@1.2.3": "1.2.3", "pkg@0.3.0": "0.3.0", "pkg@1.0.0-beta.1": "1.0.0-beta.1"}
