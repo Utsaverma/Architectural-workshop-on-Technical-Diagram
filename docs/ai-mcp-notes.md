@@ -282,7 +282,7 @@ Relationships and steps that changed (they are not elements, but a reader compar
 
 ### Design choices for review
 
-These choices are the AI's; the plan and the spec left them open, and the human reviews them with the diff (AI-05).
+These choices are the AI's; the plan and the spec left them open. The human decided on them at the TASK-08 blocker pause (below). The last two were not asked by the pause: the driving session added them to the same chat question.
 
 - **The hub as a boundary**: contract V-a's first option, `System_Boundary(hub, "Smart Home Hub")`. Relationships drawn to the hub's border (in C2 and DEP) stand for the hub as a whole, so the v1 relationships to the hub keep their meaning.
 - **One local command path**: LAN apps, the Local Automation Engine and cloud commands all reach the devices through the Local Control API.
@@ -290,19 +290,30 @@ These choices are the AI's; the plan and the spec left them open, and the human 
 - **Conflict rule: device-authoritative** for device state. The replayed state is what the device did; cloud commands sent during the outage have expired (v1's MQTT message expiry), so nothing conflicts. Last-writer-wins is not needed, because schedules and rules are edited only in the cloud and flow one way, to the hub.
 - **The Web App has no LAN path**: it is served from the CDN, so it waits for the cloud and catches up after the resync.
 - **Rule updates** reach the hub's cache through the Device Control Service and the IoT MQTT Broker; they are named in labels, with no new arrow.
+- **The v2 sequence leaves out v1's optional notification step** (SEQ-08, COULD) and its two participants, to stay within contract G-5's 15 participants. v1 keeps the step; v2 shows only the offline path and the resync (see Changed elements).
+- **C1 and C3 stay unchanged**, for the reasons under Affected views; no `SPEC:` change.
+
+**Human decision** (chat, AskUserQuestion, answered 2026-12-03T10:27:42Z, log `20261203T102742Z-human-TASK-08-blocker-1`). The human picked these options; their labels and texts are quoted:
+
+- For the choices as drafted here: 'Accept all as drafted (Recommended)', whose text read: 'Accept all as drafted; keep token expiry and hub certificate trust as open points. Then review, triage and sign-off run.'
+- For the notification step: 'Accept, leave it out (Recommended)', whose text read: 'v1 keeps the notification step; v2 shows only the offline path and the resync. The summary already lists the removal.'
+- For C1 and C3: 'Accept, C1 and C3 unchanged (Recommended)', whose text read: 'The notes already give both reasons. No SPEC change.'
+
+These answers decide the design choices only. The human review of the AI output (AI-05, below) and the sign-off are still open, and the C2 arrow crossing (Open points) was not part of the question: the review decides it.
 
 ### AI use in this task
 
 The prompts used for this evolution (the DEL-03 "Prompts used" section, built from the log, is a later task's):
 
 - **T037–T042**: the AI implementer (Claude Code, model `claude-opus-5-5`) wrote the check-first test, the three v2 sources, their previews and this summary in pipeline step "TASK-08 #1 implement". The prompt was that step's instruction (summarised): implement plan TASK-08 test-first on the lane branch from contract §6 and `data-model.md` §1.5, reusing the v1 assertions, with only the plan's context. Log line `20261203T095056Z-implementer-TASK-08`. No MCP tool was used in this task.
+- **Recording the decisions**: in pipeline step "TASK-08 #2 implement", the same AI implementer wrote the human's answers into this section and the plan's evidence, and updated the plan's commit ids after the lane was rebased. The prompt was that step's instruction (summarised): continue plan TASK-08 from the lane's commits, record the human's answers to the blocker pause where the notes and the evidence ask for the decision on the design choices, and replace the pre-rebase commit ids. Log line `20261203T103317Z-implementer-TASK-08`. No view changed.
 - **Human review of the AI output** (AI-05): TODO: human.
 
 ### Open points
 
-- **One arrow crosses a box in the C2 render.** The straight LAN arrow (Mobile App → Local Control API) clips the top-right corner of the Realtime Gateway box. A search over element orders of the pinned renderer's grid found no order without a crossing for this arrow, so the v1 order and label offsets were kept; the C2 preview says so.
-- **A token that expires during a long outage**: the views show the hub checking the app's JWT; what the hub accepts after that token expires (a grace period, or a hub-issued local credential) is not decided.
-- **How the app trusts the hub's TLS certificate** on the LAN (for example, pinned at pairing) is not drawn.
+- **One arrow crosses a box in the C2 render.** The straight LAN arrow (Mobile App → Local Control API) clips the top-right corner of the Realtime Gateway box. A search over element orders of the pinned renderer's grid found no order without a crossing for this arrow, so the v1 order and label offsets were kept; the C2 preview says so. The human's design-choice question did not cover it; the review decides it.
+- **A token that expires during a long outage**: the views show the hub checking the app's JWT; what the hub accepts after that token expires (a grace period, or a hub-issued local credential) is not decided. The human kept it open (log `20261203T102742Z-human-TASK-08-blocker-1`).
+- **How the app trusts the hub's TLS certificate** on the LAN (for example, pinned at pairing) is not drawn. The human kept it open (same log line).
 
 ## Limitations encountered
 
