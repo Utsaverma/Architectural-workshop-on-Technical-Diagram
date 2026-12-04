@@ -57,6 +57,7 @@ LOCAL_PROTOCOL = re.compile(r"Zigbee|Z-Wave|Thread|Matter|Wi-?Fi", re.I)
 # assignment.md SEQ-07 key data 'state: ON'.
 STATE_ON = re.compile(r"state\s*:\s*ON\b")
 BR = re.compile(r"<br\s*/?>", re.I)
+TRAILING_BR = re.compile(r"\s*<br\s*/?>\s*$", re.I)  # one empty last line (FND-03-04)
 
 
 # Review fix round (TASK-03 step 7): constants for the regression tests of FND-03-01..07.
@@ -503,11 +504,14 @@ class SequenceSwitchOnLightTest(unittest.TestCase):
 
     # ----------------------------------------------------------------- FND-03-04
     def test_fnd_03_04_self_messages_fit_on_one_line(self):
-        """FND-03-04: the autonumber badge of a self-message covers its second line."""
+        """FND-03-04: the autonumber badge of a self-message covers its second line. One empty
+        trailing line (a final <br/>) is allowed: it draws nothing and lifts the label clear of
+        the badge (render check badge-over-text). A second line of text still fails."""
         for m in self.view().messages:
             if m.source == m.target:
-                self.assertNotRegex(m.text, BR, "FND-03-04: line %d: a self-message label must be one line"
-                                    % m.line)
+                text = TRAILING_BR.sub("", m.text, count=1)
+                self.assertNotRegex(text, BR, "FND-03-04: line %d: a self-message label must be one line"
+                                    " (an empty trailing <br/> is allowed)" % m.line)
 
     def test_fnd_03_04_spanning_note_lines_fit_their_box(self):
         """FND-03-04: a 'Note over A,B' box is as wide as its span, so each text line stays

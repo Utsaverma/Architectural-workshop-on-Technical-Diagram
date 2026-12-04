@@ -15,6 +15,8 @@ Source: [`diagrams/sequence/seq-switch-on-light.mmd`](../../../diagrams/sequence
 
 ![Sequence: switch ON a smart light](../../../rendered/sequence/seq-switch-on-light.svg)
 
+Drawing note: where a message or a `par` label crosses from one box to another (Smart Home Platform: client apps, Smart Home Platform: cloud backend, Home LAN), the box's border runs through its text, as the lifelines do: message text has no background. Reordering participants cannot clear it, because most messages cross a box border. The human accepted these crossings after the render review of 2026-12-04 (log `20261204T093802Z-human-render-review`).
+
 ## Source
 
 ```mermaid
@@ -51,10 +53,10 @@ sequenceDiagram
     Note over mobile,realtime: Same user signed in on both apps,<br/>each with a WSS connection open
     owner->>mobile: Tap Switch ON<br/>for the light
     mobile->>apiGateway: HTTPS POST command {deviceId, state: ON}<br/>with JWT bearer token and idempotency key
-    apiGateway->>apiGateway: Validate JWT (signature, expiry, audience)
+    apiGateway->>apiGateway: Validate JWT (signature, expiry, audience)<br/>
     apiGateway->>deviceControl: Forward command {userId, homeId,<br/>deviceId, state: ON,<br/>idempotency key} (HTTPS/REST)
-    deviceControl->>deviceControl: Authorize: user may control deviceId in homeId
-    deviceControl->>deviceControl: Validate command: on/off supported, state: ON
+    deviceControl->>deviceControl: Authorize: user may control deviceId in homeId<br/>
+    deviceControl->>deviceControl: Validate command: on/off supported, state: ON<br/>
     deviceControl->>coreDb: Insert command {commandId, deviceId,<br/>state: ON, status: PENDING} (SQL)
     deviceControl-->>apiGateway: 202 Accepted {commandId,<br/>status: PENDING} (HTTPS)
     apiGateway-->>mobile: 202 Accepted {commandId, status: PENDING} (HTTPS)
@@ -86,7 +88,7 @@ sequenceDiagram
     else Hub offline, so no ack before the timeout: TIMED_OUT
         Note over mqttBroker,light: Hub offline: the Device State Service has marked it<br/>offline (MQTT Last Will). Each queued copy expires<br/>in the broker at the ack timeout, so a later reconnect<br/>cannot switch the light ON. No state report arrives.
         deviceControl-)mqttBroker: Ack deadline passed: retry MQTT PUBLISH {commandId, state: ON}<br/>(same commandId and topic, QoS 1, TLS,<br/>message expiry = ack timeout)
-        deviceControl->>deviceControl: Ack timer expires after retries, no state report for commandId
+        deviceControl->>deviceControl: Ack timer expires after retries, no state report for commandId<br/>
         deviceControl->>coreDb: Update status:<br/>TIMED_OUT (SQL)
         deviceControl-)eventBus: Publish DeviceCommandFailed<br/>{commandId, homeId, deviceId, status: TIMED_OUT}<br/>(Kafka / RabbitMQ / NATS)
         eventBus-)realtime: DeviceCommandFailed {commandId, homeId,<br/>deviceId, status: TIMED_OUT} (Kafka / RabbitMQ / NATS)

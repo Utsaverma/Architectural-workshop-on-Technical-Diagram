@@ -20,6 +20,8 @@ Compare with the [v1 sequence](../sequence/seq-switch-on-light.md). Changed elem
 
 The image above is the reference render, made by `scripts/render.py` with the pinned `mmdc`; the gate checks that it matches the source. A live Mermaid preview of the block below may lay it out differently.
 
+Drawing note: where a message or a `par` label crosses from one box to another (Smart Home Platform: client apps, Smart Home Platform: cloud backend, Home LAN), the box's border runs through its text, as the lifelines do: message text has no background. Reordering participants cannot clear it, because most messages cross a box border. The human accepted these crossings after the render review of 2026-12-04 (log `20261204T093802Z-human-render-review`).
+
 ```mermaid
 ---
 config:
@@ -57,10 +59,10 @@ sequenceDiagram
 
     alt Cloud reachable: the v1 cloud path
         mobile->>apiGateway: HTTPS POST command {deviceId, state: ON}<br/>with JWT bearer token and idempotency key
-        apiGateway->>apiGateway: Validate JWT (signature, expiry, audience)
+        apiGateway->>apiGateway: Validate JWT (signature, expiry, audience)<br/>
         apiGateway->>deviceControl: Forward command {userId, homeId,<br/>deviceId, state: ON,<br/>idempotency key} (HTTPS/REST)
-        deviceControl->>deviceControl: Authorize: user may control deviceId in homeId
-        deviceControl->>deviceControl: Validate command: on/off supported, state: ON
+        deviceControl->>deviceControl: Authorize: user may control deviceId in homeId<br/>
+        deviceControl->>deviceControl: Validate command: on/off supported, state: ON<br/>
         deviceControl->>coreDb: Insert command {commandId, deviceId,<br/>state: ON, status: PENDING} (SQL)
         deviceControl-->>apiGateway: 202 Accepted {commandId,<br/>status: PENDING} (HTTPS)
         apiGateway-->>mobile: 202 Accepted {commandId, status: PENDING} (HTTPS)
@@ -88,7 +90,7 @@ sequenceDiagram
         else Hub offline, so no ack before the timeout: TIMED_OUT
             Note over mqttBroker,light: Hub offline: the Device State Service has marked it<br/>offline (MQTT Last Will). Each queued copy expires<br/>in the broker at the ack timeout, so a later reconnect<br/>cannot switch the light ON. No state report arrives.
             deviceControl-)mqttBroker: Ack deadline passed: retry MQTT PUBLISH {commandId, state: ON}<br/>(same commandId and topic, QoS 1, TLS,<br/>message expiry = ack timeout)
-            deviceControl->>deviceControl: Ack timer expires after retries, no state report for commandId
+            deviceControl->>deviceControl: Ack timer expires after retries, no state report for commandId<br/>
             deviceControl->>coreDb: Update status:<br/>TIMED_OUT (SQL)
             deviceControl-)eventBus: Publish DeviceCommandFailed<br/>{commandId, homeId, deviceId, status: TIMED_OUT}<br/>(Kafka / RabbitMQ / NATS)
             eventBus-)realtime: DeviceCommandFailed {commandId, homeId,<br/>deviceId, status: TIMED_OUT} (Kafka / RabbitMQ / NATS)
@@ -103,7 +105,7 @@ sequenceDiagram
     else Cloud unreachable: the Mobile App is on the home LAN
         Note over mobile,web: No answer from the cloud.<br/>Hub found by mDNS.
         mobile->>localApi: HTTPS POST command {deviceId, state: ON} on the home LAN<br/>(TLS to the hub) with the cached JWT bearer token<br/>and idempotency key
-        localApi->>localApi: Validate JWT (cached IdP keys), authorize for homeId
+        localApi->>localApi: Validate JWT (cached IdP keys), authorize for homeId<br/>
         localApi-)light: Turn ON through the hub radio<br/>(Zigbee On/Off)
         light-)localApi: Report on/off = ON<br/>(Zigbee, hub radio)
         localApi-->>mobile: 200 OK {deviceId, state: ON}<br/>(HTTPS on the LAN)
