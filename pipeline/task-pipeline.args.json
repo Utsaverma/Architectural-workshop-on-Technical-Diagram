@@ -8,14 +8,14 @@
   "name": "Architectural Workshop: Smart Home architecture package",
   "mode": "plan",
   "project": {
-    "repoRoot": "/Users/utsavverma/workspace/Architectural-workshop-on-Technical-Diagram",
+    "repoRoot": "~/workspace/Architectural-workshop-on-Technical-Diagram",
     "projectDir": ".",
     "baseBranch": "main",
-    "baseCheckout": "/Users/utsavverma/workspace/Architectural-workshop-on-Technical-Diagram"
+    "baseCheckout": "~/workspace/Architectural-workshop-on-Technical-Diagram"
   },
   "baseHead": "FILL-IN: git rev-parse main",
-  "lanesDir": "/Users/utsavverma/workspace/Architectural-workshop-on-Technical-Diagram.lanes",
-  "stateDir": "/Users/utsavverma/.claude/workflows/state/arch-workshop",
+  "lanesDir": "~/workspace/Architectural-workshop-on-Technical-Diagram.lanes",
+  "stateDir": "~/.claude/workflows/state/arch-workshop",
   "status": {
     "file": "plans/_status.md",
     "stages": {
