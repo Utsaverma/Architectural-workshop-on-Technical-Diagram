@@ -4,6 +4,41 @@ A Diagram-as-Code architecture package for a Smart Home Automation System, built
 
 Start with the **[architecture overview](docs/architecture.md)**: it walks through all five views in C1 → C2 → C3 → Sequence → Deployment order, with a narrative for each, the FC-01..FC-05 coverage matrix and the key decisions D-01..D-09.
 
+## Where to find things
+
+| You are looking for | Where it is |
+|---|---|
+| The diagrams to present, as images | [`presentation/`](presentation/): one rendered diagram per view (five in all), in one folder, numbered in reading order ([table below](#diagrams-to-present)) |
+| The diagram code (Mermaid sources) | [`diagrams/`](diagrams/): `c4/` (C1 Context, C2 Container, C3 Component), `sequence/`, `deployment/`, and `v2/` for the offline local fallback versions |
+| The renders the gate checks | [`rendered/`](rendered/): one SVG per source, at the source's path, its first line stamped with the source's hash |
+| Each view explained | [`docs/views/`](docs/views/): one page per view with a narrative, the image and the Mermaid code |
+| The whole architecture in one read | [`docs/architecture.md`](docs/architecture.md) |
+| The tooling | [`scripts/`](scripts/): `render.py` turns the code into SVGs and `verify.py` is the gate ([Render and verify](#render-and-verify)) |
+
+## Diagrams to present
+
+One diagram per view, in its latest version. The v2 views for offline local fallback replace v1 for the Container, Sequence and Deployment views. C1 and C3 have no v2, because the fallback changes neither. Every image in [`presentation/`](presentation/) is an exact copy of its render in `rendered/`.
+
+| # | Diagram | Version | Image | Source | Satisfies |
+|---|---|---|---|---|---|
+| 1 | C1 System Context | v1 | [`01-c1-context.svg`](presentation/01-c1-context.svg) | [`diagrams/c4/c1-context.mmd`](diagrams/c4/c1-context.mmd) | C1-01..C1-06 |
+| 2 | C2 Container, with offline local fallback | v2 | [`02-c2-container-v2.svg`](presentation/02-c2-container-v2.svg) | [`diagrams/v2/c2-container.mmd`](diagrams/v2/c2-container.mmd) | AI-03, C2-01..C2-09, FC-01..FC-05 |
+| 3 | C3 Component: Device Control Service | v1 | [`03-c3-component-device-control.svg`](presentation/03-c3-component-device-control.svg) | [`diagrams/c4/c3-component-device-control.mmd`](diagrams/c4/c3-component-device-control.mmd) | C3-01..C3-05 |
+| 4 | Sequence: switch ON a smart light, with offline local fallback | v2 | [`04-seq-switch-on-light-v2.svg`](presentation/04-seq-switch-on-light-v2.svg) | [`diagrams/v2/seq-switch-on-light.mmd`](diagrams/v2/seq-switch-on-light.mmd) | AI-03, SEQ-01..SEQ-07 |
+| 5 | Deployment, with offline local fallback on the Home LAN | v2 | [`05-deployment-v2.svg`](presentation/05-deployment-v2.svg) | [`diagrams/v2/deployment.mmd`](diagrams/v2/deployment.mmd) | AI-03, DEP-01..DEP-08 |
+
+Together these five cover every view requirement except SEQ-08, the optional notification step (a COULD). The v2 sequence leaves it out to stay within 15 participants, and the v1 sequence [`seq-switch-on-light.svg`](rendered/sequence/seq-switch-on-light.svg) still shows it. The notification path itself (FC-05) is still drawn in the v2 Container view. The v1 Container, Sequence and Deployment views stay in `rendered/` and are listed in the [View index](#view-index).
+
+The gate does not check these copies, so a re-render does not refresh them. After re-rendering, copy the renders again:
+
+```bash
+cp rendered/c4/c1-context.svg presentation/01-c1-context.svg
+cp rendered/v2/c2-container.svg presentation/02-c2-container-v2.svg
+cp rendered/c4/c3-component-device-control.svg presentation/03-c3-component-device-control.svg
+cp rendered/v2/seq-switch-on-light.svg presentation/04-seq-switch-on-light-v2.svg
+cp rendered/v2/deployment.svg presentation/05-deployment-v2.svg
+```
+
 ## View index
 
 Each view has a Mermaid source, an SVG render stamped with the source's hash, and a preview page with a short narrative, the render and an exact copy of the source in a ` ```mermaid ` block.
@@ -61,6 +96,7 @@ Each v2 source also satisfies GEN-01..GEN-07 and GEN-09 (its `%% Satisfies:` lin
 |---|---|
 | `diagrams/` | Mermaid sources (`.mmd`), the only place a diagram is authored |
 | `rendered/` | SVG renders that mirror the `diagrams/` paths, each stamped with its source hash |
+| `presentation/` | one render per view, in its latest version (five), numbered, for presenting ([Diagrams to present](#diagrams-to-present)) |
 | `docs/architecture.md` | the overview: every view in C1 → C2 → C3 → Sequence → Deployment order, plus the key decisions |
 | `docs/views/` | one preview page per source (narrative, image, Mermaid block), mirroring `diagrams/` |
 | `docs/ai-mcp-notes.md` | the AI & MCP notes (bonus, DEL-03) |
@@ -71,7 +107,7 @@ Each v2 source also satisfies GEN-01..GEN-07 and GEN-09 (its `%% Satisfies:` lin
 | `specs/001-smart-home-architecture/` | spec, plan, research, data model (element catalogue), contracts, quickstart, tasks |
 | `plans/` | bounded task plans (`TASK-nn-*.md`) |
 
-Path rule: `diagrams/<p>.mmd` → `rendered/<p>.svg` → `docs/views/<p>.md`.
+Path rule: `diagrams/<p>.mmd` → `rendered/<p>.svg` → `docs/views/<p>.md`. The copies in `presentation/` are outside this rule.
 
 ## Tooling
 
